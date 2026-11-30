@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/appvault/appvault/internal/settings"
+	"github.com/JohnWilson108/appvault/internal/settings"
 )
 
 const (

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/appvault/appvault/internal/core"
-	"github.com/appvault/appvault/internal/search"
+	"github.com/JohnWilson108/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/search"
 )
 
 // tool is one MCP tool: a description, a JSON schema and a handler.

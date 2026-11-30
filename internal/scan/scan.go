@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/appvault/appvault/internal/manifest"
-	"github.com/appvault/appvault/internal/vars"
+	"github.com/JohnWilson108/appvault/internal/manifest"
+	"github.com/JohnWilson108/appvault/internal/vars"
 )
 
 // DefaultMaxFileSize is the per-file ceiling used when a source does not set

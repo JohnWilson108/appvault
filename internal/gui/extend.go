@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/appvault/appvault/internal/ai"
-	"github.com/appvault/appvault/internal/core"
-	"github.com/appvault/appvault/internal/search"
-	"github.com/appvault/appvault/internal/settings"
-	"github.com/appvault/appvault/internal/shortcut"
+	"github.com/JohnWilson108/appvault/internal/ai"
+	"github.com/JohnWilson108/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/search"
+	"github.com/JohnWilson108/appvault/internal/settings"
+	"github.com/JohnWilson108/appvault/internal/shortcut"
 )
 
 // ── search ───────────────────────────────────────────────────────────────

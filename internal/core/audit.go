@@ -3,8 +3,8 @@ package core
 import (
 	"context"
 
-	"github.com/appvault/appvault/internal/ai"
-	"github.com/appvault/appvault/internal/lint"
+	"github.com/JohnWilson108/appvault/internal/ai"
+	"github.com/JohnWilson108/appvault/internal/lint"
 )
 
 // AuditRequest is one file to check.

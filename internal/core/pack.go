@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/appvault/appvault/internal/manifest"
-	"github.com/appvault/appvault/internal/reg"
-	"github.com/appvault/appvault/internal/scan"
-	"github.com/appvault/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/internal/manifest"
+	"github.com/JohnWilson108/appvault/internal/reg"
+	"github.com/JohnWilson108/appvault/internal/scan"
+	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
 // PackOptions controls a capture.

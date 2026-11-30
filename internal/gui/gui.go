@@ -24,9 +24,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/appvault/appvault/internal/core"
-	"github.com/appvault/appvault/internal/settings"
-	"github.com/appvault/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/settings"
+	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
 //go:embed all:assets

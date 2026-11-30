@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/appvault/appvault/internal/library"
-	"github.com/appvault/appvault/internal/reg"
-	"github.com/appvault/appvault/internal/vars"
-	"github.com/appvault/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/internal/library"
+	"github.com/JohnWilson108/appvault/internal/reg"
+	"github.com/JohnWilson108/appvault/internal/vars"
+	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
 // Change states used by Plan.

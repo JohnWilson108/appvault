@@ -6,12 +6,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/appvault/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/core"
 )
 
 // Version is overridden at build time:
 //
-//	go build -ldflags "-X github.com/appvault/appvault/internal/cli.Version=v1.0.0"
+//	go build -ldflags "-X github.com/JohnWilson108/appvault/internal/cli.Version=v1.0.0"
 var Version = "0.1.0-dev"
 
 // Run dispatches a command line.

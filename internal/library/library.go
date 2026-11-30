@@ -8,9 +8,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/appvault/appvault/internal/manifest"
-	"github.com/appvault/appvault/internal/vault"
-	"github.com/appvault/appvault/profiles"
+	"github.com/JohnWilson108/appvault/internal/manifest"
+	"github.com/JohnWilson108/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/profiles"
 )
 
 // Load returns every available profile sorted by id, plus warnings for

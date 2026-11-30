@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/appvault/appvault/internal/cli"
+	"github.com/JohnWilson108/appvault/internal/cli"
 )
 
 func main() {

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/appvault/appvault/internal/lint"
+	"github.com/JohnWilson108/appvault/internal/lint"
 )
 
 // Preset is a provider the settings screen offers as a shortcut.
@@ -236,7 +236,7 @@ func post(ctx context.Context, cfg Config, body any) (string, Usage, error) {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
 	// OpenRouter asks for these; other providers ignore them.
-	req.Header.Set("HTTP-Referer", "https://github.com/appvault/appvault")
+	req.Header.Set("HTTP-Referer", "https://github.com/JohnWilson108/appvault")
 	req.Header.Set("X-Title", "AppVault")
 
 	client := &http.Client{Timeout: timeout}

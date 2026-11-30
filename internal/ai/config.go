@@ -4,7 +4,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/appvault/appvault/internal/settings"
+	"github.com/JohnWilson108/appvault/internal/settings"
 )
 
 // ConfigFromSettings builds a Config from the saved preferences, letting

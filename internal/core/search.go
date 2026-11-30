@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/appvault/appvault/internal/search"
-	"github.com/appvault/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/internal/search"
+	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
 // Search runs the built-in fd/grep over one snapshot and, optionally, the

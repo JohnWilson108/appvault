@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/appvault/appvault/internal/core"
-	"github.com/appvault/appvault/internal/reg"
-	"github.com/appvault/appvault/internal/scan"
-	"github.com/appvault/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/reg"
+	"github.com/JohnWilson108/appvault/internal/scan"
+	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
 func cmdInit(args []string) error {
@@ -235,7 +235,7 @@ func cmdNew(args []string) error {
 
 func scaffold(id string, cands []string) string {
 	var b strings.Builder
-	b.WriteString("# AppVault profile — see https://github.com/appvault/appvault#profile-reference\n")
+	b.WriteString("# AppVault profile — see https://github.com/JohnWilson108/appvault#profile-reference\n")
 	b.WriteString("id: " + id + "\n")
 	b.WriteString("name: " + id + "\n")
 	b.WriteString("description: \"\"\n")

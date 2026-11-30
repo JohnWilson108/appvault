@@ -1,4 +1,4 @@
-module github.com/appvault/appvault
+module github.com/JohnWilson108/appvault
 
 go 1.23
 

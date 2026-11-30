@@ -6,7 +6,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/appvault/appvault/internal/manifest"
+	"github.com/JohnWilson108/appvault/internal/manifest"
 )
 
 func writeFile(t *testing.T, path, content string) {

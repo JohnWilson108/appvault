@@ -27,7 +27,7 @@ jobs:
         run: |
           mkdir -p dist
           go build -mod=vendor -trimpath \
-            -ldflags "-s -w -X github.com/appvault/appvault/internal/cli.Version=${{ github.ref_name }}" \
+            -ldflags "-s -w -X github.com/JohnWilson108/appvault/internal/cli.Version=${{ github.ref_name }}" \
             -o dist/appvault.exe .
           cd dist && zip -q "appvault_windows_${{ matrix.goarch }}.zip" appvault.exe
 

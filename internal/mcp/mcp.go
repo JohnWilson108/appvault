@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/appvault/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/core"
 )
 
 // protocolVersion is the revision this server implements.

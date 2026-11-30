@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/appvault/appvault/internal/manifest"
+	"github.com/JohnWilson108/appvault/internal/manifest"
 )
 
 func TestSlug(t *testing.T) {

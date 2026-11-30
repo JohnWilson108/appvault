@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/appvault/appvault/internal/app"
-	"github.com/appvault/appvault/internal/core"
-	"github.com/appvault/appvault/internal/lint"
-	"github.com/appvault/appvault/internal/mcp"
-	"github.com/appvault/appvault/internal/search"
-	"github.com/appvault/appvault/internal/shortcut"
+	"github.com/JohnWilson108/appvault/internal/app"
+	"github.com/JohnWilson108/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/lint"
+	"github.com/JohnWilson108/appvault/internal/mcp"
+	"github.com/JohnWilson108/appvault/internal/search"
+	"github.com/JohnWilson108/appvault/internal/shortcut"
 )
 
 // ── desktop app ──────────────────────────────────────────────────────────

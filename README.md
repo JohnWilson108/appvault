@@ -2,8 +2,8 @@
 
 > 把 Windows 上每个软件的配置，变成声明式、可版本化、可撤销的一次快照。
 
-[![ci](https://github.com/appvault/appvault/actions/workflows/ci.yml/badge.svg)](https://github.com/appvault/appvault/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/appvault/appvault)](https://github.com/appvault/appvault/releases)
+[![ci](https://github.com/JohnWilson108/appvault/actions/workflows/ci.yml/badge.svg)](https://github.com/JohnWilson108/appvault/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/appvault/appvault)](https://github.com/JohnWilson108/appvault/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![go](https://img.shields.io/badge/go-1.23-00ADD8.svg)](go.mod)
 
@@ -121,12 +121,12 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 
 ## 安装
 
-从 [Releases](https://github.com/appvault/appvault/releases) 下载 `appvault_windows_amd64.zip`，解压后把 `appvault.exe` 放进 `PATH`。
+从 [Releases](https://github.com/JohnWilson108/appvault/releases) 下载 `appvault_windows_amd64.zip`，解压后把 `appvault.exe` 放进 `PATH`。
 
 或者自己编译（仓库已 vendor，离线可编）：
 
 ```bash
-git clone https://github.com/appvault/appvault
+git clone https://github.com/JohnWilson108/appvault
 cd appvault
 go build -mod=vendor -trimpath -ldflags "-s -w" -o appvault.exe .
 ```

@@ -13,11 +13,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/appvault/appvault/internal/discover"
-	"github.com/appvault/appvault/internal/library"
-	"github.com/appvault/appvault/internal/manifest"
-	"github.com/appvault/appvault/internal/vars"
-	"github.com/appvault/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/internal/discover"
+	"github.com/JohnWilson108/appvault/internal/library"
+	"github.com/JohnWilson108/appvault/internal/manifest"
+	"github.com/JohnWilson108/appvault/internal/vars"
+	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
 // ── discovery ────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 package cli
 
-import "github.com/appvault/appvault/internal/gui"
+import "github.com/JohnWilson108/appvault/internal/gui"
 
 func runGUI(args []string) error {
 	fs := newFlagSet("gui", "Open the AppVault window in your browser.")

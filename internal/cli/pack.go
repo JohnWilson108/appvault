@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/appvault/appvault/internal/core"
-	"github.com/appvault/appvault/internal/vault"
+	"github.com/JohnWilson108/appvault/internal/core"
+	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
 func cmdPack(args []string) error {

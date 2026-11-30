@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/appvault/appvault/internal/gui"
-	"github.com/appvault/appvault/internal/settings"
+	"github.com/JohnWilson108/appvault/internal/gui"
+	"github.com/JohnWilson108/appvault/internal/settings"
 )
 
 // Options configures a launch.
