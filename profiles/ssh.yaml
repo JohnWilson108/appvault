@@ -1,0 +1,26 @@
+# OpenSSH client — deliberately limited to config, public keys and known_hosts.
+# Private keys (id_*) are never copied into the vault.
+id: ssh
+name: OpenSSH client
+description: SSH config, public keys and known_hosts. Private keys are excluded.
+
+detect:
+  paths:
+    - '%USERPROFILE%\.ssh'
+
+sources:
+  files:
+    - from: '%USERPROFILE%\.ssh'
+      include:
+        - 'config'
+        - '*.pub'
+        - 'known_hosts'
+      exclude:
+        - 'id_*'
+        - '*.pem'
+        - '*.key'
+        - '*.ppk'
+      optional: true
+
+restore:
+  strategy: overwrite

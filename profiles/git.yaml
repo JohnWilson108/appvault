@@ -1,0 +1,22 @@
+# Git — global config is a single file; the resolved config is captured as a
+# command so you can see what the effective values were at pack time.
+id: git
+name: Git
+homepage: https://git-scm.com
+description: Global gitconfig, includes and a snapshot of the effective config.
+
+detect:
+  exe: [git.exe]
+
+sources:
+  files:
+    - from: '%USERPROFILE%\.gitconfig'
+      optional: true
+    - from: '%USERPROFILE%\.config\git'
+      optional: true
+  commands:
+    - name: effective-config
+      run: git config --global --list
+
+restore:
+  strategy: overwrite

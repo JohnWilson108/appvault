@@ -1,0 +1,36 @@
+# Notepad++ — everything lives in %APPDATA%\Notepad++ (config.xml, shortcuts,
+# user-defined languages, themes, plugin configs).
+id: notepadpp
+name: Notepad++
+homepage: https://notepad-plus-plus.org
+description: Editor config, shortcuts, user-defined languages, themes and plugin settings.
+
+detect:
+  exe: [notepad++.exe]
+  paths:
+    - '%PROGRAMFILES%\Notepad++'
+    - '%PROGRAMFILES(X86)%\Notepad++'
+
+sources:
+  files:
+    - from: '%APPDATA%\Notepad++'
+      include:
+        - 'config.xml'
+        - 'shortcuts.xml'
+        - 'userDefineLang.xml'
+        - 'nativeLang.xml'
+        - 'functionList/**'
+        - 'themes/**'
+        - 'plugins/Config/**'
+      exclude:
+        - 'backup/**'
+        - 'session.xml'
+        - '**/*.log'
+    - from: '%PROGRAMDATA%\Notepad++\plugins\config'
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    # config.xml is rewritten on exit, so the editor must be closed first.
+    - 'taskkill /IM notepad++.exe /F'

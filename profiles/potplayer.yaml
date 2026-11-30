@@ -1,0 +1,33 @@
+# PotPlayer — settings live in HKCU by default. Portable installs keep a .ini
+# next to the executable instead, which the optional file source also covers.
+id: potplayer
+name: PotPlayer
+homepage: https://potplayer.daum.net
+description: Player preferences (registry) plus portable .ini / preset files.
+
+detect:
+  exe: [PotPlayerMini64.exe, PotPlayerMini.exe]
+  registry:
+    - 'HKCU\Software\DAUM\PotPlayer'
+
+sources:
+  registry:
+    - key: 'HKCU\Software\DAUM\PotPlayer'
+  files:
+    - from: '%APPDATA%\PotPlayerMini64'
+      include: ['*.ini', '*.dps']
+      exclude: ['Cache/**', '**/*.log']
+      optional: true
+    - from: '%APPDATA%\PotPlayerMini'
+      include: ['*.ini', '*.dps']
+      exclude: ['Cache/**']
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    - 'taskkill /IM PotPlayerMini64.exe /F'
+
+secrets:
+  patterns:
+    - '(?i)^(password|token|.*password.*)$'

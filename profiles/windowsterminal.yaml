@@ -1,0 +1,23 @@
+# Windows Terminal — one JSON file, but two possible locations depending on
+# whether the app came from the Store or from winget/scoop.
+id: windowsterminal
+name: Windows Terminal
+homepage: https://aka.ms/terminal
+description: settings.json including profiles, colour schemes and keybindings.
+
+detect:
+  paths:
+    - '%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState'
+    - '%LOCALAPPDATA%\Microsoft\Windows Terminal'
+
+sources:
+  files:
+    - from: '%LOCALAPPDATA%\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState'
+      include: ['settings.json']
+      optional: true
+    - from: '%LOCALAPPDATA%\Microsoft\Windows Terminal'
+      include: ['settings.json']
+      optional: true
+
+restore:
+  strategy: overwrite

@@ -1,0 +1,43 @@
+# Visual Studio Code — settings, keybindings, snippets and installed extensions.
+id: vscode
+name: Visual Studio Code
+homepage: https://code.visualstudio.com
+description: Editor settings, keybindings, snippets and the extension list.
+
+detect:
+  exe: [Code.exe, code.cmd]
+  paths:
+    - '%LOCALAPPDATA%\Programs\Microsoft VS Code'
+    - '%PROGRAMFILES%\Microsoft VS Code'
+
+sources:
+  files:
+    - from: '%APPDATA%\Code\User'
+      include:
+        - 'settings.json'
+        - 'keybindings.json'
+        - 'tasks.json'
+        - 'snippets/**'
+        - 'profiles/**'
+      exclude:
+        - '**/workspaceStorage/**'
+        - '**/globalStorage/**'
+        - '**/History/**'
+        - '**/*.log'
+        - '**/*.vscdb'
+        - '**/*.vscdb.backup'
+      optional: false
+    - from: '%USERPROFILE%\.vscode\argv.json'
+      optional: true
+  commands:
+    - name: extensions
+      run: code --list-extensions
+
+restore:
+  strategy: overwrite
+  # Extensions are captured as a list, not as binaries. Reinstall with:
+  #   Get-Content extensions.txt | ForEach-Object { code --install-extension $_ }
+
+secrets:
+  patterns:
+    - '(?i)^(api[_-]?key|token|password|secret|.*token)$'
