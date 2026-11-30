@@ -11,6 +11,17 @@ import (
 	"sync"
 )
 
+// AISettings is the endpoint used by the audit feature. Any OpenAI-compatible
+// service works (DeepSeek, OpenAI, Kimi, GLM, Qwen, OpenRouter, Ollama).
+type AISettings struct {
+	Provider string `json:"provider,omitempty"`
+	BaseURL  string `json:"base_url,omitempty"`
+	// APIKey is stored in plain text in this file. Set the environment
+	// variable APPVAULT_AI_KEY instead if that is not acceptable.
+	APIKey string `json:"api_key,omitempty"`
+	Model  string `json:"model,omitempty"`
+}
+
 // Settings is the persisted preference set.
 type Settings struct {
 	// VaultDir is the repository root. Empty means the default location.
@@ -23,6 +34,8 @@ type Settings struct {
 	AutoRedact bool `json:"auto_redact"`
 	// LastSnapshot remembers what the UI was looking at.
 	LastSnapshot string `json:"last_snapshot,omitempty"`
+	// AI configures the optional audit assistant.
+	AI AISettings `json:"ai"`
 }
 
 // Default returns the settings used when no file exists yet.
@@ -86,7 +99,8 @@ func Save(s Settings) error {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(raw, '\n'), 0o644); err != nil {
+	// The file can hold an API key, so keep it owner-only.
+	if err := os.WriteFile(tmp, append(raw, '\n'), 0o600); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {

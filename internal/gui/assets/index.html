@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AppVault · 软件配置备份</title>
+<link rel="icon" href="/icon.png" type="image/png">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/icon.png">
+<meta name="theme-color" content="#3b4fe0">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -13,21 +17,28 @@
     <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
       <defs>
         <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#5b8bff"/>
-          <stop offset="1" stop-color="#3b5bf0"/>
+          <stop offset="0" stop-color="#7d9cff"/>
+          <stop offset="1" stop-color="#334ce0"/>
         </linearGradient>
       </defs>
-      <rect x="2" y="2" width="28" height="28" rx="9" fill="url(#lg)"/>
-      <path d="M16 8l6 3.2v5.4c0 3.4-2.4 6.2-6 7.4-3.6-1.2-6-4-6-7.4v-5.4L16 8z"
-            fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/>
-      <path d="M13.4 16.2l1.9 1.9 3.4-3.6" fill="none" stroke="#fff" stroke-width="1.9"
-            stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="1" y="1" width="30" height="30" rx="7.5" fill="url(#lg)"/>
+      <circle cx="16" cy="16" r="7.9" fill="none" stroke="#fff" stroke-width="2.1"/>
+      <circle cx="16" cy="14" r="2.6" fill="#fff"/>
+      <path d="M15.5 15.6h1l1.5 5.1h-4z" fill="#fff"/>
     </svg>
     <div class="brand-text">
       <div class="brand-name">AppVault</div>
       <div class="brand-sub">把软件配置存成一份可回滚的快照</div>
     </div>
   </div>
+
+  <button class="search-btn" id="btn-search" title="搜索配置（Ctrl+K）">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/>
+    </svg>
+    <span class="search-label">搜索配置</span>
+    <kbd>Ctrl K</kbd>
+  </button>
 
   <nav class="tabs" id="tabs">
     <button class="tab active" data-view="backup">备份</button>
@@ -126,7 +137,7 @@
 
   <!-- ───────────── 设置 ───────────── -->
   <section class="view" id="view-settings">
-    <div class="section-head"><h2>设置</h2></div>
+    <div class="section-head"><h2>一般</h2></div>
 
     <div class="card rows">
       <div class="row">
@@ -155,6 +166,63 @@
       </div>
     </div>
 
+    <!-- AI -->
+    <div class="section-head">
+      <h2>AI 审计</h2>
+      <span class="muted">可选 · 不填也能用离线的语法检查</span>
+    </div>
+
+    <div class="card ai-card">
+      <div class="field-grid">
+        <div class="field">
+          <label for="ai-provider">服务商</label>
+          <select class="input" id="ai-provider"></select>
+        </div>
+        <div class="field">
+          <label for="ai-model">模型</label>
+          <input class="input mono" id="ai-model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="ai-base">接口地址</label>
+          <input class="input mono" id="ai-base" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="ai-key">API Key</label>
+          <input class="input mono" id="ai-key" type="password" placeholder="留空表示不修改" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div class="ai-actions">
+        <button class="btn ghost sm" id="ai-test">测试连接</button>
+        <button class="btn primary sm" id="ai-save">保存</button>
+        <button class="btn ghost sm" id="ai-clear">清除 Key</button>
+        <span class="muted" id="ai-state"></span>
+      </div>
+      <p class="hint">
+        任何 OpenAI 兼容接口都能用（DeepSeek、OpenAI、Kimi、GLM、通义、OpenRouter、本地 Ollama）。
+        Key 以明文存在 <code>settings.json</code> 里；不想落盘就设置环境变量
+        <code>APPVAULT_AI_KEY</code>、<code>APPVAULT_AI_BASE</code>、<code>APPVAULT_AI_MODEL</code>，优先级更高。
+      </p>
+    </div>
+
+    <!-- MCP -->
+    <div class="section-head">
+      <h2>给其他智能体用（MCP）</h2>
+      <span class="muted">stdio 传输 · 备份、还原、搜索、审计</span>
+    </div>
+
+    <div class="card">
+      <p class="card-lead">
+        把 AppVault 当成一个 MCP 服务器挂到别的智能体上，它就能读取你的配置快照、做语法检查、
+        让 AI 审计，甚至在你确认后执行备份和还原。
+      </p>
+      <pre class="code mcp-json" id="mcp-json">读取中…</pre>
+      <div class="row-actions">
+        <button class="btn ghost sm" data-copy="mcp">复制这段 JSON</button>
+        <span class="muted" id="mcp-copied"></span>
+      </div>
+      <div class="mcp-targets" id="mcp-targets"></div>
+    </div>
+
     <div class="section-head"><h2>操作</h2></div>
     <div class="card rows">
       <div class="row">
@@ -167,6 +235,11 @@
         <div class="row-value">校验快照里的每个文件是否与记录的哈希一致</div>
         <button class="btn ghost sm" id="btn-verify-latest">校验最新快照</button>
       </div>
+      <div class="row">
+        <div class="row-label">桌面快捷方式</div>
+        <div class="row-value">在桌面放一个带 AppVault 图标的入口，双击直接开窗口</div>
+        <button class="btn ghost sm" id="btn-shortcut">创建</button>
+      </div>
     </div>
 
     <div class="card about">
@@ -176,14 +249,35 @@
         快照就是一堆普通文件夹加一个 JSON 索引，可以直接 <code>git</code> 版本化。
       </p>
       <p>
-        命令行同样可用：<code>appvault scan</code>、<code>appvault add</code>、
-        <code>appvault pack</code>、<code>appvault export</code>。
+        窗口用的是系统自带的 Chromium（Edge / Chrome）渲染，没有安装包、没有运行时，
+        搜索用的是内嵌的 fd + grep 等价实现，不需要装任何外部工具。
       </p>
-      <p class="muted">MIT License · 关闭启动这个界面的命令行窗口即退出。</p>
+      <p>
+        命令行同样可用：<code>appvault search</code>、<code>appvault lint</code>、
+        <code>appvault audit</code>、<code>appvault pack</code>、<code>appvault mcp</code>。
+      </p>
+      <p class="muted">MIT License · 关闭这个窗口 AppVault 就退出了。</p>
     </div>
   </section>
 
 </main>
+
+<!-- 搜索面板 -->
+<div class="palette hidden" id="palette">
+  <div class="palette-box" role="dialog" aria-modal="true" aria-label="搜索配置">
+    <div class="palette-input">
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+        <circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/>
+      </svg>
+      <input id="q" placeholder="搜文件名或配置内容…" autocomplete="off" spellcheck="false">
+      <span class="palette-keys"><kbd>Esc</kbd></span>
+    </div>
+    <div class="palette-body" id="q-results"></div>
+    <div class="palette-foot" id="q-foot">
+      在内置索引上搜索：文件名直接命中，内容按行返回 · <kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Enter</kbd> 打开
+    </div>
+  </div>
+</div>
 
 <!-- 底部操作条 -->
 <footer class="dock" id="dock">

@@ -773,3 +773,254 @@ html[data-theme="dark"] {
   white-space: nowrap;
 }
 .sheet-head h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   搜索面板 · AI 审计 · MCP
+   ══════════════════════════════════════════════════════════════════════ */
+
+kbd {
+  font: 11px/1.6 "Cascadia Code", Consolas, monospace;
+  padding: 1px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.search-btn {
+  margin-left: auto;
+  margin-right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: border-color .15s, color .15s, background .15s;
+}
+.search-btn:hover { border-color: var(--border-strong); color: var(--text); background: var(--surface-2); }
+.search-btn svg { opacity: .8; }
+
+.palette {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(12, 16, 24, .42);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12vh 20px 40px;
+  animation: fade .12s ease-out;
+}
+.palette.hidden { display: none; }
+
+.palette-box {
+  width: min(720px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 68vh;
+}
+.palette-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--faint);
+}
+.palette-input input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15.5px;
+}
+.palette-body { overflow-y: auto; padding: 6px; }
+.palette-foot {
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--faint);
+  font-size: 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.palette-empty { padding: 26px 16px; text-align: center; color: var(--muted); font-size: 13.5px; }
+.palette-group {
+  padding: 10px 12px 4px;
+  font-size: 11.5px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.q-row {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.q-row.sel { background: var(--accent-soft); }
+.q-row .q-rel { font-size: 13.5px; color: var(--text); white-space: nowrap; }
+.q-row .q-line {
+  font: 11.5px/1.5 "Cascadia Code", Consolas, monospace;
+  color: var(--accent);
+  min-width: 26px;
+}
+.q-row .q-text {
+  font: 12.5px/1.5 "Cascadia Code", Consolas, monospace;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.q-row mark { background: transparent; color: var(--accent); font-weight: 600; }
+
+/* AI 表单 */
+.card-lead { margin: 0 0 12px; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+}
+.ai-card .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
+.ai-card select.input { appearance: none; }
+.ai-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+#ai-state { font-size: 12.5px; }
+#ai-state.ok { color: var(--green); }
+#ai-state.err { color: var(--red); }
+
+.mcp-json {
+  margin: 0 0 10px;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre;
+  color: var(--text);
+}
+.row-actions { display: flex; align-items: center; gap: 10px; }
+.mcp-targets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mcp-targets .btn { white-space: nowrap; }
+
+/* 审计面板：和代码左右并排 */
+.sheet.dossier { width: min(1180px, 96vw); }
+.audit-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0;
+  height: min(62vh, 560px);
+}
+.audit-wrap .pane { min-width: 0; overflow: auto; }
+.audit-wrap .pane.code-pane { border-right: 1px solid var(--border); }
+.audit-panel { padding: 4px 18px 18px; font-size: 13.5px; }
+.audit-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0 10px;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.audit-head h4 { margin: 0; font-size: 14px; font-weight: 650; }
+.audit-summary {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  line-height: 1.6;
+  font-size: 13px;
+}
+.audit-summary.bad { background: var(--red-soft); color: var(--red); }
+.audit-summary.warn { background: var(--amber-soft); color: var(--amber); }
+.audit-summary.good { background: var(--green-soft); color: var(--green); }
+.audit-sec { margin: 16px 0 6px; font-size: 12px; color: var(--faint); letter-spacing: .05em; text-transform: uppercase; }
+.audit-item {
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--border);
+  display: flex;
+  gap: 9px;
+}
+.audit-item:last-child { border-bottom: 0; }
+.audit-item .sev {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--faint);
+}
+.audit-item.error .sev { background: var(--red); }
+.audit-item.warning .sev { background: var(--amber); }
+.audit-item.info .sev { background: var(--accent); }
+.audit-item .body { min-width: 0; }
+.audit-item .msg { line-height: 1.55; }
+.audit-item .ln { font: 11.5px/1.5 "Cascadia Code", Consolas, monospace; color: var(--accent); margin-right: 6px; }
+.audit-item .fix { margin-top: 3px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.audit-part { margin: 12px 0; }
+.audit-part .part { font-weight: 620; font-size: 13.5px; }
+.audit-part .meaning { color: var(--muted); font-size: 12.8px; line-height: 1.6; margin-top: 2px; }
+.audit-part .advice { color: var(--text); font-size: 12.8px; line-height: 1.6; margin-top: 3px; }
+.audit-busy { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; padding: 10px 0; }
+.audit-empty { color: var(--muted); font-size: 13px; line-height: 1.6; padding: 6px 0; }
+
+@media (max-width: 860px) {
+  .search-btn .search-label, .search-btn kbd { display: none; }
+  .field-grid { grid-template-columns: 1fr; }
+  .audit-wrap { grid-template-columns: 1fr; height: auto; }
+  .audit-wrap .pane.code-pane { border-right: 0; border-bottom: 1px solid var(--border); }
+}
+
+/* 代码逐行渲染 + 行号，供审计面板跳转使用 */
+.code-lines { padding: 12px 0 16px; }
+.code-lines .cl {
+  display: block;
+  position: relative;
+  padding-left: 56px;
+  padding-right: 16px;
+  min-height: 1.62em;
+}
+.code-lines .cl::before {
+  content: attr(data-n);
+  position: absolute;
+  left: 0;
+  width: 42px;
+  text-align: right;
+  color: var(--faint);
+  opacity: .55;
+  user-select: none;
+}
+.code-lines .cl:hover { background: var(--surface-2); }
+.code-lines .cl.hl {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.code-lines .cl.hl::before { color: var(--accent); opacity: 1; }
+a.ln { color: var(--accent); text-decoration: none; border-bottom: 1px dotted var(--accent); }
+.ai-card .hint { margin: 12px 0 0; }

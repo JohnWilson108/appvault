@@ -4,6 +4,7 @@
 package gui
 
 import (
+	"context"
 	"crypto/rand"
 	"embed"
 	"encoding/hex"
@@ -14,11 +15,13 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/appvault/appvault/internal/core"
@@ -112,40 +115,78 @@ func (j *packJob) snapshot() map[string]any {
 	return out
 }
 
-// Serve starts the local server and blocks until the process is interrupted.
-func Serve(opts Options) error {
+// Instance is a running server. The desktop shell starts one and hands its URL
+// to a window; `appvault gui` starts one and opens the default browser.
+type Instance struct {
+	URL  string
+	Port int
+	Root string
+
+	srv *http.Server
+	ln  net.Listener
+}
+
+// Stop shuts the listener down.
+func (i *Instance) Stop() error {
+	if i == nil || i.srv == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	return i.srv.Shutdown(ctx)
+}
+
+// Start binds the loopback port and begins serving. It never prints.
+func Start(opts Options) (*Instance, error) {
 	s := &server{vaultDir: strings.TrimSpace(opts.VaultDir), jobs: map[string]*packJob{}}
 	root := s.root()
 	if _, err := core.Open(root); err != nil {
 		// A first run has no vault yet: create one so the window is usable.
 		if _, ierr := core.Init(root); ierr != nil {
-			return fmt.Errorf("cannot open or create vault at %s: %w", root, ierr)
+			return nil, fmt.Errorf("cannot open or create vault at %s: %w", root, ierr)
 		}
 	}
 
-	host, _ := os.Hostname()
-	fmt.Printf("\n  AppVault %s\n", core.Version)
-	fmt.Printf("  仓库  %s\n", root)
-	fmt.Printf("  机器  %s\n\n", host)
-
 	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(opts.Port))
+	if err != nil {
+		return nil, err
+	}
+	s.port = ln.Addr().(*net.TCPAddr).Port
+	inst := &Instance{
+		URL:  fmt.Sprintf("http://127.0.0.1:%d/", s.port),
+		Port: s.port,
+		Root: root,
+		ln:   ln,
+		srv:  &http.Server{Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second},
+	}
+	go inst.srv.Serve(ln)
+	return inst, nil
+}
+
+// Serve starts the local server and blocks until the process is interrupted.
+func Serve(opts Options) error {
+	inst, err := Start(opts)
 	if err != nil {
 		return err
 	}
-	s.port = ln.Addr().(*net.TCPAddr).Port
-	url := fmt.Sprintf("http://127.0.0.1:%d/", s.port)
-
-	fmt.Printf("  界面  %s\n", url)
+	host, _ := os.Hostname()
+	fmt.Printf("\n  AppVault %s\n", core.Version)
+	fmt.Printf("  仓库  %s\n", inst.Root)
+	fmt.Printf("  机器  %s\n\n", host)
+	fmt.Printf("  界面  %s\n", inst.URL)
 	fmt.Printf("  关闭这个窗口即可退出\n\n")
 
 	if opts.Open {
 		go func() {
 			time.Sleep(150 * time.Millisecond)
-			openBrowser(url)
+			openBrowser(inst.URL)
 		}()
 	}
-	srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second}
-	return srv.Serve(ln)
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	<-sig
+	return inst.Stop()
 }
 
 func (s *server) routes() http.Handler {
@@ -185,6 +226,16 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("/api/export", s.handleExport)
 	mux.HandleFunc("/api/settings", s.handleSettings)
 	mux.HandleFunc("/api/pick", s.handlePick)
+	mux.HandleFunc("/api/search", s.handleSearch)
+	mux.HandleFunc("/api/audit", s.handleAudit)
+	mux.HandleFunc("/api/ai/test", s.handleAITest)
+	mux.HandleFunc("/api/mcp", s.handleMCP)
+	mux.HandleFunc("/api/mcp/register", s.handleMCPRegister)
+	mux.HandleFunc("/api/shortcut", s.handleShortcut)
+
+	// The window takes its taskbar icon from the page favicon.
+	mux.HandleFunc("/favicon.ico", s.asset("assets/favicon.ico", "image/x-icon"))
+	mux.HandleFunc("/icon.png", s.asset("assets/icon-256.png", "image/png"))
 
 	return s.guard(mux)
 }
@@ -213,6 +264,20 @@ func (s *server) guard(next http.Handler) http.Handler {
 }
 
 func (s *server) svc() (*core.Service, error) { return core.Open(s.root()) }
+
+// asset serves one embedded binary file with a fixed content type.
+func (s *server) asset(name, mime string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		raw, err := assets.ReadFile(name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", mime)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Write(raw)
+	}
+}
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

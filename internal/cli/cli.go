@@ -17,13 +17,36 @@ var Version = "0.1.0-dev"
 // Run dispatches a command line.
 func Run(args []string) error {
 	core.Version = Version
-	if len(args) == 0 {
-		return runGUI(nil) // double-clicking the exe opens the window
+	// `appvault --vault X` and a plain double-click both mean "open the app".
+	if len(args) > 0 {
+		switch args[0] {
+		case "version", "--version", "-v":
+			fmt.Printf("appvault %s\n", Version)
+			return nil
+		case "help", "--help", "-h":
+			usage(os.Stdout)
+			return nil
+		}
+	}
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return runApp(args) // double-clicking the exe opens the window
 	}
 	cmd, rest := args[0], args[1:]
 	switch cmd {
-	case "gui", "ui", "app":
+	case "app":
+		return runApp(rest)
+	case "gui", "ui", "browser":
 		return runGUI(rest)
+	case "mcp":
+		return cmdMCP(rest)
+	case "search", "find":
+		return cmdSearch(rest)
+	case "lint":
+		return cmdLint(rest)
+	case "audit":
+		return cmdAudit(rest)
+	case "shortcut":
+		return cmdShortcut(rest)
 	case "init":
 		return cmdInit(rest)
 	case "list", "ls":
@@ -52,12 +75,6 @@ func Run(args []string) error {
 		return cmdCat(rest)
 	case "config":
 		return cmdConfig(rest)
-	case "version", "--version", "-v":
-		fmt.Printf("appvault %s\n", Version)
-		return nil
-	case "help", "--help", "-h":
-		usage(os.Stdout)
-		return nil
 	default:
 		return fmt.Errorf("unknown command %q — run `appvault help`", cmd)
 	}
@@ -82,6 +99,11 @@ AppVault — declarative config backup for Windows apps
   verify <snapshot>    check stored files against their hashes
   cat <snap> <app/rel> print one stored file
   export <snapshot>    export to a zip or folder (--out, --folder)
+  search <query>       find files and lines inside the snapshots (fd + grep)
+  lint <file|->        check a configuration file offline
+  audit <file|->       check it and ask the configured AI to explain it
+  mcp                  serve the vault to other agents over MCP (stdio)
+  shortcut             put an AppVault icon on the desktop
   new <id>             scaffold a profile from detected paths
   config               show or change saved preferences
                        (config set vault|export|scan-root <path>)

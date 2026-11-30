@@ -830,17 +830,35 @@ async function openTree(snapshot) {
 
 /* ───────── 文件查看 / 编辑 ───────── */
 
-async function openFile(snapshot, app, rel, kind) {
+async function openFile(snapshot, app, rel, kind, line) {
   let v;
   try {
     v = await api("/api/file?" + qs({ snapshot, app, rel }));
   } catch (err) {
     return toast(err.message, "err");
   }
-  renderFile(snapshot, v, false, false);
+  renderFile(snapshot, v, false, false, null, line);
 }
 
-function renderFile(snapshot, v, editing, dirty) {
+// 逐行渲染，好让审计面板里的「第 12 行」可以直接跳过去。
+function highlightLines(code, lang) {
+  const lines = code.split("\n");
+  // 文件末尾的换行不该多出一个空行号
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
+  return lines
+    .map((line, i) => `<span class="cl" id="L${i + 1}" data-n="${i + 1}">${highlight(line, lang) || " "}</span>`)
+    .join("");
+}
+
+function jumpToLine(n) {
+  const el = document.getElementById("L" + n);
+  if (!el) return toast("这个文件里没有第 " + n + " 行", "err");
+  $$(".cl.hl").forEach((x) => x.classList.remove("hl"));
+  el.classList.add("hl");
+  el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function renderFile(snapshot, v, editing, dirty, audit, jumpLine) {
   const title = v.kind === "registry" ? v.rel : v.rel.split("/").pop();
   const metaRows = [];
   if (v.kind === "file") {
@@ -853,28 +871,30 @@ function renderFile(snapshot, v, editing, dirty) {
   }
 
   const canEdit = !v.binary && !v.too_big;
-  const body = v.binary
+  const codeHtml = v.binary
     ? `<div class="empty" style="margin:20px"><h3>二进制文件</h3><p>${fmtSize(v.size)}，不能当文本查看。</p></div>`
     : v.too_big
     ? `<div class="empty" style="margin:20px"><h3>文件太大</h3><p>${fmtSize(v.size)}，超过 4 MB 的预览上限。</p></div>`
     : editing
     ? `<textarea class="code code-edit" id="file-edit" spellcheck="false">${esc(v.content)}</textarea>`
-    : `<pre class="code"><code>${highlight(v.content, v.lang)}</code></pre>`;
+    : `<pre class="code code-lines"><code>${highlightLines(v.content, v.lang)}</code></pre>`;
 
   const foot = editing
     ? `<button class="btn ghost" id="cancel-edit">取消</button>
-       <button class="btn primary" id="save-file">保存</button>`
+       <button class="btn primary" id="save-file">保存到快照</button>`
     : `<button class="btn ghost" data-close>关闭</button>
        ${v.kind === "registry" ? `<button class="btn ghost" id="open-snapshot">回到快照</button>` : ""}
        ${v.kind === "file" && !v.redacted ? `<button class="btn ghost" id="push-file">写回本机</button>` : ""}
+       ${canEdit ? `<button class="btn ghost" id="audit-file">${audit ? "重新检查" : "检查这份配置"}</button>` : ""}
        ${canEdit ? `<button class="btn primary" id="edit-file">编辑</button>` : ""}`;
 
-  openSheet(`
+  const head = `
     <div class="sheet-head">
       <h3>${esc(title)}${v.redacted ? ` <span class="chip warn">含掩码</span>` : ""}<span class="chip">${fmtSize(v.size)}</span></h3>
       <div class="file-meta">${metaRows.join("")}</div>
-    </div>
-    <div class="sheet-body code-wrap">
+    </div>`;
+
+  const tools = `
       <div class="code-tools">
         <span>${esc(v.lang || "text")}</span>
         <span>·</span>
@@ -882,27 +902,60 @@ function renderFile(snapshot, v, editing, dirty) {
         ${dirty ? `<span>·</span><span style="color:var(--amber)">未保存</span>` : ""}
         <span class="spacer"></span>
         ${v.lang === "json" && !editing ? `<button class="link" id="fmt-json">格式化</button>` : ""}
+      </div>`;
+
+  if (audit) {
+    openSheet(`${head}
+      <div class="sheet-body" style="padding:0">
+        <div class="audit-wrap">
+          <div class="pane code-pane"><div style="padding:12px 14px 0">${tools}</div>${codeHtml}</div>
+          <aside class="pane audit-panel" id="audit-panel">${auditPanel(audit)}</aside>
+        </div>
       </div>
-      ${body}
-    </div>
-    <div class="sheet-foot">${foot}</div>`, true);
+      <div class="sheet-foot">${foot}</div>`, true);
+    $("#sheet").classList.add("dossier");
+  } else {
+    openSheet(`${head}
+      <div class="sheet-body code-wrap">${tools}${codeHtml}</div>
+      <div class="sheet-foot">${foot}</div>`, true);
+  }
 
   const close = () => { $("#sheet").onclick = null; closeSheet(); };
   $$("[data-close]").forEach((b) => b.addEventListener("click", close));
+
+  if (jumpLine) setTimeout(() => jumpToLine(jumpLine), 60);
+
+  // 审计面板里的行号可以跳转
+  const panel = $("#audit-panel");
+  if (panel) {
+    panel.onclick = (e) => {
+      const jump = e.target.closest("[data-jump]");
+      if (jump) return jumpToLine(Number(jump.dataset.jump));
+      if (e.target.closest("[data-ai]")) return startAudit(snapshot, v, true);
+      if (e.target.closest("[data-goto-settings]")) {
+        closeSheet();
+        showView("settings");
+        return;
+      }
+    };
+  }
 
   const fmt = $("#fmt-json");
   if (fmt) fmt.addEventListener("click", () => {
     try {
       v.content = JSON.stringify(JSON.parse(v.content), null, 2);
-      renderFile(snapshot, v, false, false);
+      renderFile(snapshot, v, false, false, audit);
     } catch { toast("不是合法 JSON，无法格式化", "err"); }
   });
 
   const edit = $("#edit-file");
-  if (edit) edit.addEventListener("click", () => renderFile(snapshot, v, true, false));
+  if (edit) edit.addEventListener("click", () => renderFile(snapshot, v, true, false, audit));
 
   const cancel = $("#cancel-edit");
-  if (cancel) cancel.addEventListener("click", () => renderFile(snapshot, v, false, false));
+  if (cancel) cancel.addEventListener("click", () => renderFile(snapshot, v, false, false, audit));
+
+  const auditBtn = $("#audit-file");
+  if (auditBtn) auditBtn.addEventListener("click", () => startAudit(snapshot, v, true));
 
   const save = $("#save-file");
   if (save) save.addEventListener("click", async () => {
@@ -910,7 +963,7 @@ function renderFile(snapshot, v, editing, dirty) {
     try {
       const updated = await api("/api/file", { snapshot, app: v.app, rel: v.rel, content: $("#file-edit").value });
       toast("已保存到快照", "ok");
-      renderFile(snapshot, updated, false, false);
+      renderFile(snapshot, updated, false, false, null);
       await load();
     } catch (err) {
       save.disabled = false;
@@ -931,6 +984,102 @@ function renderFile(snapshot, v, editing, dirty) {
 
   const back = $("#open-snapshot");
   if (back) back.addEventListener("click", () => openTree(snapshot));
+}
+
+/* ───────── 审计 ───────── */
+
+// startAudit 先渲染面板骨架，再请求结果：语法检查快，AI 慢，两者都立刻可见。
+async function startAudit(snapshot, v, withAI) {
+  const pending = `<div class="audit-head"><h4>检查中</h4></div>
+    <div class="audit-busy"><span class="spinner"></span>正在解析 ${esc(v.lang || "文件")}…</div>`;
+  renderFile(snapshot, v, false, false, { pending }, null);
+
+  let res;
+  try {
+    res = await api("/api/audit", { snapshot, app: v.app, rel: v.rel, with_ai: !!withAI });
+  } catch (err) {
+    renderFile(snapshot, v, false, false, { error: err.message }, null);
+    return;
+  }
+  renderFile(snapshot, v, false, false, res, null);
+}
+
+function auditPanel(res) {
+  if (res.pending) return res.pending;
+  if (res.error) {
+    return `<div class="audit-head"><h4>审计失败</h4></div><div class="audit-empty">${esc(res.error)}</div>`;
+  }
+  const lint = res.lint || { issues: [] };
+  const ai = res.ai;
+  const sev = { error: "error", warning: "warning", info: "info" };
+
+  let cls = "good";
+  if ((lint.issues || []).some((i) => i.severity === "error")) cls = "bad";
+  else if ((lint.issues || []).length || (ai && (ai.issues || []).length)) cls = "warn";
+
+  const parts = [];
+  parts.push(`<div class="audit-head">
+      <h4>配置检查</h4>
+      <span class="chip">${esc((lint.lang || "").toUpperCase() || "TEXT")}</span>
+      <span class="spacer"></span>
+      ${res.ai_ready ? `<button class="link" data-ai="1">让 AI 复查</button>` : ""}
+    </div>`);
+  parts.push(`<p class="audit-summary ${cls}">${esc(lint.summary || "")}${ai && ai.summary ? "<br>" + esc(ai.summary) : ""}</p>`);
+
+  if ((lint.issues || []).length) {
+    parts.push(`<div class="audit-sec">语法与格式</div>`);
+    for (const i of lint.issues) {
+      parts.push(`<div class="audit-item ${sev[i.severity] || "info"}">
+        <span class="sev"></span>
+        <div class="body">
+          <div class="msg">${i.line ? `<a href="#" class="ln" data-jump="${i.line}">第 ${i.line} 行</a>` : ""}${esc(i.message)}</div>
+          ${i.fix ? `<div class="fix">→ ${esc(i.fix)}</div>` : ""}
+        </div>
+      </div>`);
+    }
+  } else {
+    parts.push(`<div class="audit-sec">语法与格式</div><div class="audit-empty">没有发现语法问题${lint.checked ? "" : "（这个格式只做了基础检查）"}。</div>`);
+  }
+
+  if (ai) {
+    if ((ai.issues || []).length) {
+      parts.push(`<div class="audit-sec">AI 觉得该改的地方</div>`);
+      for (const i of ai.issues) {
+        parts.push(`<div class="audit-item ${sev[i.severity] || "info"}">
+          <span class="sev"></span>
+          <div class="body">
+            <div class="msg">${i.line ? `<a href="#" class="ln" data-jump="${i.line}">第 ${i.line} 行</a>` : ""}${esc(i.message)}</div>
+            ${i.fix ? `<div class="fix">→ ${esc(i.fix)}</div>` : ""}
+          </div>
+        </div>`);
+      }
+    }
+    if ((ai.sections || []).length) {
+      parts.push(`<div class="audit-sec">每个部分是干什么的</div>`);
+      for (const s of ai.sections) {
+        parts.push(`<div class="audit-part">
+          <div class="part">${esc(s.part)}</div>
+          <div class="meaning">${esc(s.meaning)}</div>
+          ${s.advice ? `<div class="advice">建议：${esc(s.advice)}</div>` : ""}
+        </div>`);
+      }
+    }
+    if (ai.notes) {
+      parts.push(`<div class="audit-sec">模型原文</div><div class="audit-empty" style="white-space:pre-wrap">${esc(ai.notes)}</div>`);
+    }
+    parts.push(`<div class="audit-sec">来源</div><div class="audit-empty">${esc(ai.model || "")} ${
+      ai.usage && ai.usage.total ? `· ${ai.usage.total} tokens` : ""
+    } · ${ai.elapsed_ms} ms</div>`);
+  } else if (res.ai_error) {
+    parts.push(`<div class="audit-sec">AI</div>
+      <div class="audit-empty">${esc(res.ai_error)}
+      <br><button class="link" data-goto-settings="1">去设置里填一个接口</button></div>`);
+  } else if (!res.ai_ready) {
+    parts.push(`<div class="audit-sec">AI</div>
+      <div class="audit-empty">还没配置 AI 接口，现在只有离线的语法检查。
+      <button class="link" data-goto-settings="1">去设置</button></div>`);
+  }
+  return parts.join("");
 }
 
 /* ───────── 设置 ───────── */
@@ -1147,3 +1296,325 @@ load()
     renderSettings();
   })
   .catch((err) => toast(err.message, "err"));
+
+/* ───────── 搜索面板（Ctrl+K） ───────── */
+
+const Q = { open: false, hits: [], sel: 0, seq: 0, timer: 0, meta: null, query: "" };
+
+function nameOf(id) {
+  const a = (S.apps || []).find((x) => x.id === id);
+  return a ? a.name : id;
+}
+
+function openPalette() {
+  Q.open = true;
+  Q.hits = [];
+  Q.sel = 0;
+  Q.meta = null;
+  $("#palette").classList.remove("hidden");
+  $("#q").value = "";
+  $("#q").focus();
+  renderPalette();
+}
+
+function closePalette() {
+  Q.open = false;
+  $("#palette").classList.add("hidden");
+}
+
+function mark(text, q) {
+  const safe = esc(text);
+  if (!q) return safe;
+  try {
+    const re = new RegExp("(" + q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+    return safe.replace(re, "<mark>$1</mark>");
+  } catch {
+    return safe;
+  }
+}
+
+function renderPalette() {
+  const body = $("#q-results");
+  if (!Q.query) {
+    body.innerHTML = `<div class="palette-empty">输入关键词：文件名、配置项、路径都能搜。<br>
+      内嵌 fd + grep，不需要装任何外部工具。</div>`;
+    $("#q-foot").innerHTML = `在快照里搜索文件名和内容 · <kbd>Esc</kbd> 关闭`;
+    return;
+  }
+  if (!Q.hits.length) {
+    body.innerHTML = `<div class="palette-empty">没有匹配${
+      Q.meta ? `（搜了 ${Q.meta.files} 个文件 / ${fmtSize(Q.meta.bytes)} / ${Q.meta.took_ms} ms）` : ""
+    }。</div>`;
+    return;
+  }
+  let html = "";
+  let last = null;
+  Q.hits.forEach((h, i) => {
+    const label = h.app || "profiles";
+    if (label !== last) {
+      html += `<div class="palette-group">${esc(h.app ? nameOf(label) : "应用规则")}</div>`;
+      last = label;
+    }
+    html += `<div class="q-row ${i === Q.sel ? "sel" : ""}" data-i="${i}">
+      ${h.kind === "content" ? `<span class="q-line">${h.line}</span>` : ""}
+      <span class="q-rel">${esc(h.rel)}</span>
+      <span class="q-text">${h.kind === "content" ? mark(h.text, Q.query) : fmtSize(h.size || 0)}</span>
+    </div>`;
+  });
+  body.innerHTML = html;
+  const cur = body.querySelector(".q-row.sel");
+  if (cur) cur.scrollIntoView({ block: "nearest" });
+  const m = Q.meta || {};
+  $("#q-foot").innerHTML = `${m.matches || 0} 条匹配 / ${m.files || 0} 个文件 · ${m.took_ms || 0} ms${
+    m.truncated ? " · 已截断" : ""
+  } · <kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Enter</kbd> 打开`;
+}
+
+async function runSearch(q) {
+  Q.query = q.trim();
+  if (!Q.query) {
+    Q.hits = [];
+    Q.meta = null;
+    return renderPalette();
+  }
+  const seq = ++Q.seq;
+  let res;
+  try {
+    res = await api("/api/search", { query: Q.query, profiles: true, content: true, limit: 120 });
+  } catch (err) {
+    if (seq === Q.seq) {
+      Q.hits = [];
+      $("#q-results").innerHTML = `<div class="palette-empty">${esc(err.message)}</div>`;
+    }
+    return;
+  }
+  if (seq !== Q.seq) return;
+  Q.meta = res;
+  Q.hits = res.results || [];
+  Q.sel = 0;
+  renderPalette();
+}
+
+function openHit(h) {
+  if (!h) return;
+  closePalette();
+  if (h.origin === "profile") return openProfile(h.app);
+  openFile(h.snapshot || "latest", h.app, h.rel, "file", h.line || 0);
+}
+
+$("#btn-search").addEventListener("click", openPalette);
+$("#palette").addEventListener("click", (e) => {
+  if (e.target.id === "palette") closePalette();
+});
+$("#q").addEventListener("input", (e) => {
+  clearTimeout(Q.timer);
+  const v = e.target.value;
+  Q.timer = setTimeout(() => runSearch(v), 160);
+});
+$("#q-results").addEventListener("click", (e) => {
+  const row = e.target.closest(".q-row");
+  if (row) openHit(Q.hits[Number(row.dataset.i)]);
+});
+$("#q").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    if (Q.hits.length) {
+      Q.sel = (Q.sel + 1) % Q.hits.length;
+      renderPalette();
+    }
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    if (Q.hits.length) {
+      Q.sel = (Q.sel - 1 + Q.hits.length) % Q.hits.length;
+      renderPalette();
+    }
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    openHit(Q.hits[Q.sel]);
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    closePalette();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === "k") {
+    e.preventDefault();
+    Q.open ? closePalette() : openPalette();
+  }
+});
+
+/* ───────── 设置：AI / MCP / 快捷方式 ───────── */
+
+const AI = { presets: [], saved: null };
+
+function fillAI(st) {
+  AI.presets = st.ai_presets || [];
+  AI.saved = st.ai || {};
+  const sel = $("#ai-provider");
+  sel.innerHTML =
+    AI.presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("") +
+    `<option value="">未启用</option>`;
+  const cur = AI.saved.provider || "";
+  sel.value = cur;
+  $("#ai-base").value = AI.saved.base_url || "";
+  $("#ai-model").value = AI.saved.model || "";
+  $("#ai-key").value = "";
+  $("#ai-key").placeholder = AI.saved.key_set
+    ? "已保存 " + (AI.saved.key_hint || "") + "（留空不改）"
+    : "粘贴 API Key";
+  const box = $("#ai-state");
+  box.className = AI.saved.ready ? "muted ok" : "muted";
+  box.textContent = AI.saved.ready
+    ? "已就绪" + (AI.saved.key_from_env ? "（Key 来自环境变量）" : "")
+    : cur
+    ? "已选服务商，但还缺 Key 或模型"
+    : "未启用，只做离线检查";
+}
+
+$("#ai-provider").addEventListener("change", (e) => {
+  const p = AI.presets.find((x) => x.id === e.target.value);
+  if (!p) return;
+  if (p.base_url) $("#ai-base").value = p.base_url;
+  if (p.model) $("#ai-model").value = p.model;
+});
+
+async function saveAI(patch) {
+  const body = {
+    ai: Object.assign(
+      {
+        provider: $("#ai-provider").value,
+        base_url: $("#ai-base").value.trim(),
+        model: $("#ai-model").value.trim(),
+        api_key: $("#ai-key").value.trim(),
+      },
+      patch || {}
+    ),
+  };
+  const res = await api("/api/settings", body);
+  const st = await api("/api/settings");
+  fillAI(st);
+  return res;
+}
+
+$("#ai-save").addEventListener("click", async () => {
+  const btn = $("#ai-save");
+  btn.disabled = true;
+  try {
+    await saveAI();
+    toast("AI 配置已保存", "ok");
+  } catch (err) {
+    toast(err.message, "err");
+  }
+  btn.disabled = false;
+});
+
+$("#ai-clear").addEventListener("click", async () => {
+  if (!confirm("清除已保存的 API Key？")) return;
+  try {
+    await saveAI({ clear_key: true });
+    toast("Key 已清除", "ok");
+  } catch (err) {
+    toast(err.message, "err");
+  }
+});
+
+$("#ai-test").addEventListener("click", async () => {
+  const btn = $("#ai-test");
+  const box = $("#ai-state");
+  btn.disabled = true;
+  box.className = "muted";
+  box.textContent = "正在连接…";
+  try {
+    const res = await api("/api/ai/test", {
+      provider: $("#ai-provider").value,
+      base_url: $("#ai-base").value.trim(),
+      model: $("#ai-model").value.trim(),
+      api_key: $("#ai-key").value.trim(),
+    });
+    if (res.ok) {
+      box.className = "ok";
+      box.textContent = `连接成功（${res.endpoint}）· 模型回复：${res.reply || "ok"}`;
+    } else {
+      box.className = "err";
+      box.textContent = res.error || "连接失败";
+    }
+  } catch (err) {
+    box.className = "err";
+    box.textContent = err.message;
+  }
+  btn.disabled = false;
+});
+
+async function loadMCP() {
+  let info;
+  try {
+    info = await api("/api/mcp");
+  } catch (err) {
+    $("#mcp-json").textContent = err.message;
+    return;
+  }
+  $("#mcp-json").textContent = info.json;
+  $("#mcp-targets").innerHTML = (info.targets || [])
+    .map(
+      (t) =>
+        `<button class="btn ghost sm" data-mcp="${esc(t.id)}" title="${esc(t.path)}">写入 ${esc(t.name)}${
+          t.exists ? "" : "（未检测到）"
+        }</button>`
+    )
+    .join("");
+  $("#mcp-targets").onclick = async (e) => {
+    const b = e.target.closest("[data-mcp]");
+    if (!b) return;
+    const id = b.dataset.mcp;
+    const t = (info.targets || []).find((x) => x.id === id);
+    if (!confirm(`把这台机器的 AppVault 写进 ${t.name} 的 MCP 配置？\n${t.path}\n\n原有内容会先备份成 .bak。`)) return;
+    b.disabled = true;
+    try {
+      const res = await api("/api/mcp/register", { target: id });
+      toast("已写入 " + res.path + "，重启客户端后生效", "ok");
+    } catch (err) {
+      toast(err.message, "err");
+    }
+    b.disabled = false;
+  };
+}
+
+document.addEventListener("click", async (e) => {
+  const copy = e.target.closest("[data-copy]");
+  if (copy) {
+    const text = $("#mcp-json").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("已复制", "ok");
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      toast("已复制", "ok");
+    }
+  }
+});
+
+$("#btn-shortcut").addEventListener("click", async () => {
+  try {
+    const res = await api("/api/shortcut", {});
+    toast("已创建：" + res.path, "ok");
+  } catch (err) {
+    toast(err.message, "err");
+  }
+});
+
+(async () => {
+  try {
+    const st = await api("/api/settings");
+    fillAI(st);
+    loadMCP();
+  } catch (err) {
+    toast(err.message, "err");
+  }
+})();

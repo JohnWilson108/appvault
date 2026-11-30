@@ -11,7 +11,7 @@ AppVault 不做整机镜像，也不做云同步。它只做一件事：**把「
 
 ![AppVault 界面](docs/screenshot.png)
 
-## 它能做五件事
+## 它能做什么
 
 | 你要的 | AppVault 的做法 |
 |---|---|
@@ -20,11 +20,15 @@ AppVault 不做整机镜像，也不做云同步。它只做一件事：**把「
 | **备份放到我想放的位置** | 仓库位置、导出位置、额外的扫描目录都能在设置里改，`export` 还能打包成 zip 丢进网盘 |
 | **想看备份里到底存了什么** | 快照文件树逐层展开，点开就是原文：JSON / YAML / XML / INI / .reg 都带语法高亮，脱敏处有标记 |
 | **想直接改一改** | 内置编辑器，改完存回快照（自动重算哈希），需要时一键写回本机的真实位置 |
+| **找「这个配置写在哪」** | 内嵌 fd + grep：`Ctrl+K` 一个输入框，文件名和文件内容一起搜，结果带行号，点一下就跳到那一行 |
+| **怕配置写错了** | 离线语法检查（JSON/YAML/XML/INI/.reg/TOML，带行号和改法）+ 可选的大模型审计：解释每个部分是干什么的、哪里该改 |
+| **想让别的 AI 也能用** | `appvault mcp` 把仓库变成一个 MCP 服务器，17 个工具，任何支持 MCP 的智能体都能读快照、查配置、做审计 |
 
-有两种用法，同一套引擎：
+三种用法，同一套引擎：
 
 ```console
-$ appvault            # 双击 exe 或直接运行，打开图形界面
+$ appvault            # 双击 exe：开一个 AppVault 窗口（没有地址栏、没有标签页）
+$ appvault gui        # 想用浏览器看：起服务并打开默认浏览器
 $ appvault pack       # 命令行
 ```
 
@@ -101,7 +105,10 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 - **手动收编任意配置** — 软件自己导出的文件夹、单个 ini/json、甚至 U 盘里拷来的备份，指定路径即可纳入版本管理
 - **看得见、改得动** — 快照内文件树 + 语法高亮查看器 + 编辑器，改完存回快照或直接写回本机
 - **位置随你定** — 仓库目录、导出目录、额外扫描目录都可配置；`export` 可打包成 zip
-- **双击即用的图形界面** — 网页内嵌进二进制，本机回环打开，零运行时依赖；不想点鼠标时全部功能都有等价命令
+- **双击就是一个应用** — 界面内嵌进二进制，启动后开一个独立窗口：没有地址栏、没有标签页，任务栏上是 AppVault 自己的图标，关掉窗口进程就退出；渲染复用系统自带的 Chromium（Edge / Chrome），所以不用装运行时，也不用 Node
+- **内嵌 fd + grep** — 纯 Go 实现的文件名 / 内容搜索，不用装 ripgrep 或 fd，`Ctrl+K` 直接搜，结果带行号并能跳转
+- **离线语法检查 + AI 审计** — 先本地解析出语法错误（带行号和改法），再可选地让大模型解释每个部分、指出危险设置；接口地址、Key、模型都能自己填，任何 OpenAI 兼容服务都行
+- **可被别的智能体调用（MCP）** — `appvault mcp` 走 stdio 提供 17 个工具：读快照、比对、备份、还原、搜索、语法检查、AI 审计
 - **声明式 Profile** — 每个软件一份 YAML，描述路径、包含/排除规则、注册表键、还原钩子
 - **默认只预览** — `restore` 不加 `--apply` 绝不写盘；`diff` 逐文件展示 `new / changed / same`
 - **还原前自动备份** — 被覆盖的旧文件进 `backups/restore-<时间戳>/`，可手工回退
@@ -167,13 +174,15 @@ snapshot 20261130-212508 · 2026-11-30 21:25 · 2 days ago
 
 ## 图形界面
 
-不想敲命令的话，双击 `appvault.exe` 就行（无参数启动即为图形界面，等价于 `appvault gui`）。
+双击 `appvault.exe` 就是一个应用窗口：
 
-界面是**编译进二进制的网页**，启动时在 `127.0.0.1` 上开一个随机端口并打开默认浏览器：
+![配置审计](docs/audit.png)
 
-- 依然是**单文件、零运行时**，不需要 Node、WebView2 或任何安装包
-- 页面与接口全部走本机回环，没有任何外部请求；跨域请求会被拒绝（`Origin` 校验 + JSON 内容类型）
-- 关闭那个控制台窗口即退出
+- **没有浏览器感**：`--app` 模式的独立窗口，没有地址栏、书签栏和标签页，标题和任务栏图标都是 AppVault
+- **单文件、零运行时**：渲染用系统里已有的 Edge / Chrome（Windows 10/11 都自带），不需要 Node、不需要 WebView2 SDK、不需要安装包
+- **关窗即退出**：窗口进程结束时，本地服务跟着关；再次双击不会开第二个实例，只会把已有窗口叫到前面
+- **数据不出本机**：页面与接口全部走 `127.0.0.1` 随机端口，跨域请求被拒绝（`Origin` 校验 + JSON 内容类型）
+- 想用浏览器、或者要看日志：`appvault gui`（会保留控制台输出）
 
 四个页签：
 
@@ -182,19 +191,123 @@ snapshot 20261130-212508 · 2026-11-30 21:25 · 2 days ago
 | **备份** | 勾选要备份的应用 → 看实时进度 → 生成快照；「+ 手动添加」收编任意配置目录；每个应用都有「规则」可直接改 YAML |
 | **发现** | 扫描本机，列出可添加的应用及其配置目录、体积、文件类型；单个添加或全部添加，加完立刻备份 |
 | **历史** | 每份快照可「文件 / 差异 / 校验 / 还原」；文件树点开就是原文，能编辑、能写回本机；还原前先给出 `新增 / 变更 / 一致 / 脱敏` 的数量和逐文件列表 |
-| **设置** | 仓库位置、导出位置、额外扫描目录、导出 zip、校验、版本信息 |
+| **设置** | 仓库位置、导出位置、额外扫描目录、导出 zip、校验；AI 审计的接口与 Key；一键把 AppVault 写进其他客户端的 MCP 配置；创建桌面快捷方式 |
 
 界面上做的事和命令行完全一致——都调用同一套 `internal/core`，所以 GUI 里的备份，`appvault diff` 里也能看到。
 
 ```console
-$ appvault gui --vault D:\my-vault --port 8080 --no-open
+$ appvault --vault D:\my-vault --size 1200,820    # 窗口模式（默认）
+$ appvault gui --vault D:\my-vault --no-open      # 浏览器模式，不自动打开
+$ appvault gui --port 8080                        # 固定端口
 ```
 
 | 参数 | 说明 |
 |---|---|
 | `--vault <dir>` | 指定仓库位置，默认 `%USERPROFILE%\.appvault`（不存在会自动创建） |
+| `--size 1200,820` | 窗口尺寸（仅窗口模式） |
+| `--browser` | 用默认浏览器代替应用窗口 |
 | `--port <n>` | 固定端口，默认随机 |
-| `--no-open` | 不自动打开浏览器 |
+| `--no-open` | 不自动打开浏览器（仅 `gui`） |
+
+窗口没有系统 chrome，所以留一个桌面入口更方便：
+
+```console
+$ appvault shortcut
+  ok  快捷方式已创建：C:\Users\me\Desktop\AppVault.lnk
+```
+
+快捷方式用 exe 里已经嵌好的图标（`rsrc_windows_*.syso`），Explorer 和任务栏显示的都是它。
+
+---
+
+## 搜索：内嵌的 fd + grep
+
+`Ctrl+K` 或右上角的搜索框，一个输入框同时搜**文件名**和**文件内容**：
+
+![搜索面板](docs/search.png)
+
+```console
+$ appvault search font                          # 文件名 + 内容
+$ appvault search 'editor\.(font|tab)' --regex
+$ appvault search "C:\Users" --ext json,ini --limit 50
+$ appvault search theme --snapshot 20261130-225610
+$ appvault search node_modules --dir "%APPDATA%\Code"   # 直接搜任意目录
+```
+
+- 纯 Go 实现，不依赖 `fd` / `rg`；配置那种「几千个小文件」的目录也是毫秒级
+- 默认大小写不敏感，`--case` 区分；`--regex` 按正则解释；`--profiles` 连规则库一起搜
+- 每行命中都带行号，点结果直接跳到那一行（查看器左侧有行号栏）
+- 结果按应用分组，默认最多 200 条，超出会提示截断
+
+---
+
+## AI 审计：这份配置有没有写错
+
+打开快照里的任意配置文件，点「检查这份配置」：
+
+1. **先离线**：按真实格式解析（JSON/JSONC、YAML、XML、INI、`.reg`、TOML），报出语法错误的**行号、原因、改法**。常见坑都认识——尾逗号、单引号、没转义的反斜杠（`"C:\Users"` 写成单反斜杠）、重复键、YAML 用 tab 缩进、`.reg` 缺头、XML 标签不配对、BOM / UTF-16。
+2. **再按需**：配置了 AI 就把它交给模型，拿到「这句话是什么意思 / 哪里危险 / 该怎么改」，以及每个顶层键（或 `[节]`）的作用说明。
+
+```
+设置 → AI 审计 → 服务商（DeepSeek / OpenAI / Kimi / GLM / 通义 / OpenRouter / 本地 Ollama / 自定义）
+```
+
+- 任何 **OpenAI 兼容** 的 `chat/completions` 都能用，`base_url` 填到 `/v1` 即可，程序会自己补全
+- Key 存在 `%APPDATA%\AppVault\settings.json`（明文，权限 0600）；不想落盘就设环境变量，优先级更高：
+
+```console
+set APPVAULT_AI_KEY=sk-...
+set APPVAULT_AI_BASE=https://api.deepseek.com/v1
+set APPVAULT_AI_MODEL=deepseek-chat
+```
+
+- 没配 Key 也能用：语法检查完全离线，一个字节都不出本机
+- 命令行同样可用：
+
+```console
+$ appvault lint settings.json                 # 只做离线检查
+$ appvault audit settings.json                # 语法检查 + 模型审计
+$ appvault audit settings.json --json         # 结构化输出，方便接脚本
+$ type settings.json | appvault lint -        # 从管道读
+```
+
+---
+
+## 接给别的智能体（MCP）
+
+```console
+$ appvault mcp
+```
+
+stdio 传输的 MCP 服务器（JSON-RPC 2.0，一行一条消息），注册到任意 MCP 客户端即可：
+
+```json
+{
+  "mcpServers": {
+    "appvault": {
+      "command": "C:\\path\\to\\appvault.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+设置页有「写入 WorkBuddy / Claude / Cursor / VS Code 配置」按钮，会先把原文件备份成 `.bak` 再合并进去。
+
+| 工具 | 作用 |
+|---|---|
+| `vault_status` / `list_apps` / `list_snapshots` | 仓库概览、应用与安装检测、快照列表 |
+| `list_files` / `read_config` | 快照里存了什么、某个文件的原文（含格式与还原目标路径） |
+| `write_config` / `push_config` | 改写快照里的文件；或写回本机真实位置（先自动备份旧文件） |
+| `pack` | 采集一份新快照 |
+| `plan_restore` / `restore_snapshot` | 预览差异；`apply=true` 才真正写盘 |
+| `verify_snapshot` | 用 sha256 校验快照 |
+| `search` | 内嵌 fd + grep：按文件名或内容找配置 |
+| `lint_config` / `audit_config` | 语法检查；带 AI 的审计 |
+| `add_profile` / `read_profile` | 新增应用规则、读现有规则 |
+| `export_snapshot` | 导出 zip 或文件夹 |
+
+设计上刻意保守：`restore_snapshot` 默认只返回计划，`write_config` 只改快照不动本机，`push_config` 会先备份——让智能体有能力干活，但不会一上来就把你的配置改坏。
 
 ---
 
@@ -202,7 +315,8 @@ $ appvault gui --vault D:\my-vault --port 8080 --no-open
 
 | 命令 | 作用 |
 |---|---|
-| `appvault gui` | 打开图形界面（无参数运行时默认执行它） |
+| `appvault` / `appvault app` | 打开应用窗口（无参数运行时默认执行它） |
+| `appvault gui` | 起本地服务并用默认浏览器打开（保留控制台输出） |
 | `appvault init [dir]` | 创建 vault（默认 `%USERPROFILE%\.appvault`） |
 | `appvault list` | 列出所有 profile 及安装检测结果 |
 | `appvault doctor [-p id]` | 体检：路径是否存在、件数与体积、命中的过滤规则 |
@@ -217,6 +331,11 @@ $ appvault gui --vault D:\my-vault --port 8080 --no-open
 | `appvault cat <snapshot> <app>/<rel>` | 直接打印快照里的某个文件 |
 | `appvault config [set vault\|export\|scan-root <path>]` | 查看/修改保存的偏好 |
 | `appvault new <id>` | 扫描 `%APPDATA%` 等目录，生成 profile 骨架 |
+| `appvault search <query> [--snapshot s] [--content] [--regex] [--profiles] [--ext a,b] [--dir d]` | 内嵌 fd + grep，搜文件名与内容 |
+| `appvault lint <file\|-> [--snapshot s --app id --rel p] [--json]` | 离线语法检查 |
+| `appvault audit <file\|-> [--no-ai] [--json]` | 语法检查 + AI 审计 |
+| `appvault mcp [--vault dir]` | 以 MCP 服务器（stdio）身份运行 |
+| `appvault shortcut [--out p]` | 创建带图标的桌面快捷方式 |
 
 `<snapshot>` 可以是 ID、唯一前缀或 `latest`。全局参数 `--vault <dir>`（等价环境变量 `APPVAULT_DIR`）。
 
@@ -339,6 +458,10 @@ cd ~/.appvault && git init && git add -A && git commit -m "baseline"
 - [x] **快照文件浏览与编辑** — 语法高亮、就地修改、写回本机
 - [x] **可配置位置** — 仓库 / 导出 / 扫描范围
 - [x] **`export`** — 打包成 zip，便于分发与云备份
+- [x] **桌面应用窗口** — 独立窗口、自带图标、单实例、桌面快捷方式
+- [x] **内嵌 fd + grep** — 文件名 / 内容搜索，`Ctrl+K` 直达
+- [x] **离线语法检查 + AI 审计** — 带行号的错误与改法，可选接大模型解释
+- [x] **MCP 服务器** — `appvault mcp`，把仓库开放给其他智能体
 - [ ] `watch` — 监听配置目录变化，自动生成快照
 - [ ] `import <zip>` — 新机器上一条命令拉起
 - [ ] 更多内置 profile：JetBrains 全家桶、Obsidian、Warp、Sublime、Total Commander
@@ -371,8 +494,25 @@ internal/scan/           遍历 / 过滤 / sha256 / 脱敏
 internal/reg/            reg.exe 封装
 internal/vault/          vault 布局与快照索引
 internal/library/        内置 + 用户 profile 合并
+internal/app/            桌面窗口外壳：隐藏控制台、起服务、开窗口、单实例
+internal/shortcut/       桌面快捷方式
+internal/search/         内嵌 fd + grep
+internal/lint/           离线语法检查（JSON/YAML/XML/INI/.reg/TOML）
+internal/ai/             OpenAI 兼容的审计客户端
+internal/mcp/            MCP 服务器（stdio + 17 个工具）
 profiles/                内置 profile（go:embed 进二进制）
+assets/                  应用图标（.ico / .png / .svg）
+tools/icongen/           图标生成器（纯 Go 画图，无外部依赖）
 ```
+
+图标改样后重新生成（会同时写出 `assets/icon.ico`、`icon-256.png`、`icon.svg` 和界面用的 favicon）：
+
+```bash
+go run ./tools/icongen
+rsrc -ico assets/icon.ico -arch amd64 -o rsrc_windows_amd64.syso
+```
+
+`.syso` 已经提交进仓库，平时编译不需要额外工具；只有换图标时才跑上面两条。
 
 依赖已 `go mod vendor`，clone 后无需联网即可编译。若要把项目挂到自己的命名空间：
 

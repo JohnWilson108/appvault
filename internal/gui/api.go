@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/appvault/appvault/internal/ai"
 	"github.com/appvault/appvault/internal/core"
 	"github.com/appvault/appvault/internal/discover"
 	"github.com/appvault/appvault/internal/settings"
@@ -263,11 +264,13 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		root, _ := vault.DefaultRoot()
 		path, _ := settings.Path()
 		writeJSON(w, 200, map[string]any{
-			"settings": cur,
-			"file":     path,
-			"default":  root,
-			"vault":    s.root(),
-			"platform": runtime.GOOS,
+			"settings":   cur,
+			"ai":         viewAI(cur.AI),
+			"ai_presets": ai.Providers,
+			"file":       path,
+			"default":    root,
+			"vault":      s.root(),
+			"platform":   runtime.GOOS,
 		})
 		return
 	}
@@ -276,6 +279,13 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		ExportDir  *string  `json:"export_dir"`
 		ScanRoots  []string `json:"scan_roots"`
 		AutoRedact *bool    `json:"auto_redact"`
+		AI         *struct {
+			Provider string `json:"provider"`
+			BaseURL  string `json:"base_url"`
+			APIKey   string `json:"api_key"`
+			Model    string `json:"model"`
+			ClearKey bool   `json:"clear_key"`
+		} `json:"ai"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, 400, map[string]string{"error": "bad request"})
@@ -301,6 +311,17 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if req.AutoRedact != nil {
 		cur.AutoRedact = *req.AutoRedact
 	}
+	if req.AI != nil {
+		cur.AI.Provider = strings.TrimSpace(req.AI.Provider)
+		cur.AI.BaseURL = settings.ExpandUser(req.AI.BaseURL)
+		cur.AI.Model = strings.TrimSpace(req.AI.Model)
+		switch {
+		case req.AI.ClearKey:
+			cur.AI.APIKey = ""
+		case strings.TrimSpace(req.AI.APIKey) != "":
+			cur.AI.APIKey = strings.TrimSpace(req.AI.APIKey)
+		}
+	}
 	if err := settings.Save(cur); err != nil {
 		fail(w, err)
 		return
@@ -308,7 +329,7 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	s.disc.mu.Lock()
 	s.disc.result = nil
 	s.disc.mu.Unlock()
-	writeJSON(w, 200, map[string]string{"vault": s.root()})
+	writeJSON(w, 200, map[string]any{"vault": s.root(), "ai": viewAI(cur.AI)})
 }
 
 // ── native pickers ───────────────────────────────────────────────────────
