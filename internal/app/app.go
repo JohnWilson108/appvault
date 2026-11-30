@@ -1,17 +1,18 @@
-// Package app is the desktop shell. It keeps the single-binary promise: one
-// exe starts the local engine, opens a window that has no browser chrome, and
-// exits when that window closes. Nothing is installed and nothing is written
-// outside the vault and %LOCALAPPDATA%.
+// Package app is the desktop shell. One exe starts the local engine, opens a
+// window it owns itself, and exits when that window closes. There is no
+// browser in the loop: the window is a Win32 window created by this process
+// with a WebView2 control inside it, so the taskbar entry, the icon and the
+// process all belong to AppVault.
 package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,13 +20,20 @@ import (
 	"github.com/JohnWilson108/appvault/internal/settings"
 )
 
+const (
+	// windowTitle is also how a second launch finds the window to raise.
+	windowTitle = "AppVault · 软件配置备份"
+	defaultW    = 1280
+	defaultH    = 880
+)
+
 // Options configures a launch.
 type Options struct {
 	VaultDir string
 	Port     int
-	// Browser skips the app window and uses the default browser instead.
+	// Browser opens the UI in the default browser instead of the app window.
 	Browser bool
-	// WindowSize overrides the default 1280x880.
+	// WindowSize overrides the default 1280x880, written as "width,height".
 	WindowSize string
 }
 
@@ -33,12 +41,14 @@ type Options struct {
 func Run(o Options) error {
 	hideConsole()
 
-	// A second double-click should surface the window that already exists
-	// instead of starting a rival server.
+	// A second double-click raises the window that already exists instead of
+	// starting a rival server.
 	if url := liveInstance(); url != "" {
-		// The window that is already running owns the server; this launch only
-		// asks for another view of it.
-		openWindow(url, o.WindowSize)
+		if o.Browser {
+			openDefaultBrowser(url)
+		} else {
+			focusWindow(windowTitle)
+		}
 		return nil
 	}
 
@@ -50,130 +60,54 @@ func Run(o Options) error {
 	defer inst.Stop()
 	writeLock(inst.URL)
 
-	if o.Browser || !hasWindowHost() {
+	if o.Browser {
 		openDefaultBrowser(inst.URL)
 		waitForInterrupt()
 		return nil
 	}
-	if err := openWindow(inst.URL, o.WindowSize); err != nil {
-		// No Chromium engine: fall back to the default browser, and say where
-		// to go in case that fails too.
-		openDefaultBrowser(inst.URL)
-		notifyError("AppVault 窗口打不开",
-			"没找到 Edge / Chrome 来承载窗口，已经改用默认浏览器打开：\n\n"+inst.URL+
-				"\n\n也可以直接在浏览器里访问这个地址。")
-		waitForInterrupt()
+
+	// No fallback to a browser tab: opening the wrong kind of window and
+	// calling it done is worse than saying what is missing.
+	if err := runWindow(inst.URL, o.WindowSize); err != nil {
+		notifyError("AppVault 打不开窗口", err.Error()+
+			"\n\n如果只想在浏览器里用，加上参数：appvault --browser")
+		return err
 	}
 	return nil
 }
 
-// ── the window ──────────────────────────────────────────────────────────
-
-// windowArgs are the flags that make a Chromium-based browser behave like a
-// single-purpose app: no tabs, no address bar, its own profile so it never
-// mixes with the user's browsing.
-func windowArgs(url, size string) []string {
-	if size == "" {
-		size = "1280,880"
+// parseSize turns "1280,880" into a width and height, falling back to the
+// default when the string is missing or nonsensical.
+func parseSize(s string) (uint, uint) {
+	w, h := uint(defaultW), uint(defaultH)
+	parts := strings.SplitN(strings.TrimSpace(s), ",", 2)
+	if len(parts) != 2 {
+		return w, h
 	}
-	return []string{
-		"--app=" + url,
-		"--user-data-dir=" + profileDir(),
-		"--window-size=" + size,
-		"--no-first-run",
-		"--no-default-browser-check",
-		"--noerrdialogs",
-		"--disable-features=Translate,MediaRouter,msEdgeSidebarV2,msEdgeFirstRunExperience",
-		"--disable-sync",
-		"--disable-background-mode",
-		"--no-service-autorun",
-		"--hide-crash-restore-bubble",
+	if v, err := strconv.Atoi(strings.TrimSpace(parts[0])); err == nil && v >= 480 && v <= 10000 {
+		w = uint(v)
 	}
+	if v, err := strconv.Atoi(strings.TrimSpace(parts[1])); err == nil && v >= 400 && v <= 10000 {
+		h = uint(v)
+	}
+	return w, h
 }
 
-func profileDir() string {
+// dataDir is where the embedded engine keeps its profile: outside the vault,
+// so a snapshot never captures the browser cache.
+func dataDir() string {
 	base := os.Getenv("LOCALAPPDATA")
 	if base == "" {
 		if dir, err := os.UserConfigDir(); err == nil {
 			base = dir
 		}
 	}
-	dir := filepath.Join(base, "AppVault", "window")
+	if base == "" {
+		base = os.TempDir()
+	}
+	dir := filepath.Join(base, "AppVault", "webview")
 	os.MkdirAll(dir, 0o755)
 	return dir
-}
-
-// windowHost returns the browser that will host the window.
-func windowHost() string {
-	if custom := strings.TrimSpace(os.Getenv("APPVAULT_BROWSER")); custom != "" {
-		if isFile(custom) {
-			return custom
-		}
-	}
-	candidates := []string{}
-	switch runtime.GOOS {
-	case "windows":
-		for _, root := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LOCALAPPDATA")} {
-			if root == "" {
-				continue
-			}
-			candidates = append(candidates,
-				filepath.Join(root, "Microsoft", "Edge", "Application", "msedge.exe"),
-				filepath.Join(root, "Google", "Chrome", "Application", "chrome.exe"),
-				filepath.Join(root, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
-			)
-		}
-	case "darwin":
-		candidates = append(candidates,
-			"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-			"/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-			"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-		)
-	default:
-		for _, name := range []string{"google-chrome", "chromium", "chromium-browser", "microsoft-edge"} {
-			if p, err := exec.LookPath(name); err == nil {
-				return p
-			}
-		}
-	}
-	for _, c := range candidates {
-		if c != "" && isFile(c) {
-			return c
-		}
-	}
-	return ""
-}
-
-func hasWindowHost() bool { return windowHost() != "" }
-
-// openWindow starts the app window and waits for it to close. A browser that
-// exits immediately means the window never appeared, which is reported as an
-// error so the caller can fall back.
-func openWindow(url, size string) error {
-	host := windowHost()
-	if host == "" {
-		return fmt.Errorf("no browser engine found")
-	}
-	cmd := exec.Command(host, windowArgs(url, size)...)
-	cmd.Dir = filepath.Dir(host)
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-
-	select {
-	case err := <-done:
-		// A clean, instant exit means the running browser took the window over
-		// and this process was only the launcher: the window is already up.
-		if err == nil {
-			return nil
-		}
-		return fmt.Errorf("window closed immediately: %v", err)
-	case <-time.After(2500 * time.Millisecond):
-		<-done // the user closed the window: the app is done too
-		return nil
-	}
 }
 
 func openDefaultBrowser(url string) {

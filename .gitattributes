@@ -2,6 +2,7 @@
 * text=auto eol=lf
 
 *.exe binary
+*.dll binary
 *.png binary
 *.jpg binary
 *.ico binary
