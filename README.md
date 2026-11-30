@@ -71,7 +71,7 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 - **还原前自动备份** — 被覆盖的旧文件进 `backups/restore-<时间戳>/`，可手工回退
 - **密钥脱敏** — `apiKey` / `token` / `password` 等键的值在入库前替换为 `***REDACTED***`，且**脱敏文件默认不还原**，避免把掩码写回真实配置
 - **注册表支持** — 走 `reg.exe export/import`，跨用户名、跨机器可还原
-- **零依赖单文件** — 3 MB 静态二进制，依赖已 vendor，`go build` 无需联网
+- **零依赖单文件** — 约 6 MB 静态二进制（含界面资源），依赖已 vendor，`go build` 无需联网
 - **Git 友好** — 快照是纯目录 + JSON 索引，`git diff` 能看清每一次配置变更
 
 ---
