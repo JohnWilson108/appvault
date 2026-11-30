@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AppVault · 软件配置备份</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#5b8bff"/>
+          <stop offset="1" stop-color="#3b5bf0"/>
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="28" height="28" rx="9" fill="url(#lg)"/>
+      <path d="M16 8l6 3.2v5.4c0 3.4-2.4 6.2-6 7.4-3.6-1.2-6-4-6-7.4v-5.4L16 8z"
+            fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/>
+      <path d="M13.4 16.2l1.9 1.9 3.4-3.6" fill="none" stroke="#fff" stroke-width="1.9"
+            stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="brand-text">
+      <div class="brand-name">AppVault</div>
+      <div class="brand-sub">把软件配置存成一份可回滚的快照</div>
+    </div>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-view="backup">备份</button>
+    <button class="tab" data-view="history">历史</button>
+    <button class="tab" data-view="settings">设置</button>
+  </nav>
+
+  <button class="icon-btn" id="theme" title="切换深浅色">
+    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M20.5 14.5A8.5 8.5 0 019.5 3.5a8.5 8.5 0 1011 11z"/>
+    </svg>
+  </button>
+</header>
+
+<main>
+
+  <!-- ───────────── 备份 ───────────── -->
+  <section class="view active" id="view-backup">
+
+    <div class="hero" id="hero">
+      <div class="hero-left">
+        <div class="eyebrow">最近一次备份</div>
+        <div class="hero-value" id="hero-when">还没有备份</div>
+        <div class="hero-sub" id="hero-meta">选择下面的应用，然后点右下角的按钮</div>
+      </div>
+      <div class="hero-right">
+        <button class="btn ghost" id="btn-preview" disabled>查看差异</button>
+        <button class="btn ghost" id="btn-restore-latest" disabled>还原到本机</button>
+      </div>
+    </div>
+
+    <div class="warnbar hidden" id="warnbar"></div>
+
+    <div class="section-head">
+      <h2>要备份哪些应用</h2>
+      <div class="tools">
+        <span class="muted" id="sel-hint"></span>
+        <button class="link" data-select="detected">只选已安装</button>
+        <button class="link" data-select="all">全选</button>
+        <button class="link" data-select="none">全不选</button>
+      </div>
+    </div>
+
+    <div class="app-grid" id="app-grid"></div>
+
+    <p class="foot-note">
+      配置里出现的密码、token 默认会被替换成 <code>***REDACTED***</code> 再存进仓库，
+      这类文件在还原时会被自动跳过，避免把掩码写回真实配置。
+    </p>
+  </section>
+
+  <!-- ───────────── 历史 ───────────── -->
+  <section class="view" id="view-history">
+    <div class="section-head">
+      <h2>快照历史</h2>
+      <div class="tools">
+        <button class="link" id="btn-refresh">刷新</button>
+      </div>
+    </div>
+    <div id="snap-list" class="snap-list"></div>
+  </section>
+
+  <!-- ───────────── 设置 ───────────── -->
+  <section class="view" id="view-settings">
+    <div class="section-head"><h2>设置</h2></div>
+
+    <div class="card rows">
+      <div class="row">
+        <div class="row-label">仓库位置</div>
+        <div class="row-value mono" id="set-vault">—</div>
+        <button class="btn ghost sm" id="btn-open-vault">打开文件夹</button>
+      </div>
+      <div class="row">
+        <div class="row-label">机器名</div>
+        <div class="row-value" id="set-machine">—</div>
+      </div>
+      <div class="row">
+        <div class="row-label">版本</div>
+        <div class="row-value" id="set-version">—</div>
+      </div>
+      <div class="row">
+        <div class="row-label">自检</div>
+        <div class="row-value">校验快照里的每个文件是否与记录的哈希一致</div>
+        <button class="btn ghost sm" id="btn-verify-latest">校验最新快照</button>
+      </div>
+    </div>
+
+    <div class="card about">
+      <h3>关于</h3>
+      <p>
+        AppVault 是一个单文件程序：配置以声明式的 YAML 描述（每个应用一份 profile），
+        快照就是一堆普通文件夹加一个 JSON 索引，可以直接 <code>git</code> 版本化。
+      </p>
+      <p>
+        命令行同样可用：<code>appvault pack</code>、<code>appvault diff</code>、<code>appvault restore --apply</code>。
+      </p>
+      <p class="muted">MIT License · 关闭启动这个界面的命令行窗口即退出。</p>
+    </div>
+  </section>
+
+</main>
+
+<!-- 底部操作条 -->
+<footer class="dock" id="dock">
+  <input id="note" class="note" placeholder="给这次备份写个备注（可选）" maxlength="80" autocomplete="off">
+  <button class="btn primary" id="btn-pack">备份选中的 <span id="dock-count">0</span> 个应用</button>
+</footer>
+
+<div id="toasts" class="toasts"></div>
+
+<!-- 遮罩层 -->
+<div class="overlay hidden" id="overlay">
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

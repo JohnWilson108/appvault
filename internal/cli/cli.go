@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/appvault/appvault/internal/core"
 )
 
 // Version is overridden at build time:
@@ -14,12 +16,14 @@ var Version = "0.1.0-dev"
 
 // Run dispatches a command line.
 func Run(args []string) error {
+	core.Version = Version
 	if len(args) == 0 {
-		usage(os.Stdout)
-		return nil
+		return runGUI(nil) // double-clicking the exe opens the window
 	}
 	cmd, rest := args[0], args[1:]
 	switch cmd {
+	case "gui", "ui", "app":
+		return runGUI(rest)
 	case "init":
 		return cmdInit(rest)
 	case "list", "ls":
@@ -55,6 +59,7 @@ AppVault — declarative config backup for Windows apps
 
   appvault <command> [flags]
 
+  gui                  open the window (also the default when run with no args)
   init [dir]           create a vault (default %USERPROFILE%\.appvault)
   list                 list profiles and whether they are installed
   doctor               inspect paths, sizes and filters of every profile

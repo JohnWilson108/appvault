@@ -2,51 +2,12 @@ package cli
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
-
-	"github.com/appvault/appvault/internal/manifest"
-	"github.com/appvault/appvault/internal/reg"
-	"github.com/appvault/appvault/internal/vars"
+	"sort"
+	"strings"
 )
 
-// detect reports whether an application looks installed on this machine and
-// where it was found. Profiles without a detect block fall back to checking
-// their sources.
-func detect(m *manifest.Manifest) (bool, string) {
-	for _, exe := range m.Detect.Exe {
-		if p, err := exec.LookPath(exe); err == nil {
-			return true, p
-		}
-	}
-	for _, p := range m.Detect.Paths {
-		full := vars.Expand(p)
-		if _, err := os.Stat(full); err == nil {
-			return true, full
-		}
-	}
-	for _, k := range m.Detect.Registry {
-		if reg.Exists(k) {
-			return true, "registry " + k
-		}
-	}
-	if m.HasDetect() {
-		return false, ""
-	}
-	for _, f := range m.Sources.Files {
-		full := vars.Expand(f.From)
-		if _, err := os.Stat(full); err == nil {
-			return true, full
-		}
-	}
-	for _, r := range m.Sources.Registry {
-		if reg.Exists(r.Key) {
-			return true, "registry " + r.Key
-		}
-	}
-	return false, ""
-}
-
+// fileExists reports whether a path exists.
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -76,4 +37,70 @@ func templatize(path string) string {
 		}
 	}
 	return clean
+}
+
+// candidates looks for directories whose name contains the profile id.
+func candidates(id string) []string {
+	roots := []string{
+		os.Getenv("APPDATA"),
+		os.Getenv("LOCALAPPDATA"),
+		os.Getenv("PROGRAMDATA"),
+		os.Getenv("USERPROFILE"),
+	}
+	needle := strings.ToLower(id)
+	seen := map[string]bool{}
+	var out []string
+	for _, root := range roots {
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() || !strings.Contains(strings.ToLower(e.Name()), needle) {
+				continue
+			}
+			full := filepath.Join(root, e.Name())
+			key := strings.ToLower(full)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, full)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func validID(id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, r := range id {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '-' || r == '_' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func containsFold(list []string, s string) bool {
+	for _, v := range list {
+		if strings.EqualFold(v, s) {
+			return true
+		}
+	}
+	return false
+}
+
+func shorten(s string, n int) string {
+	if displayWidth(s) <= n {
+		return s
+	}
+	runes := []rune(s)
+	for len(runes) > 0 && displayWidth(string(runes))+1 > n {
+		runes = runes[:len(runes)-1]
+	}
+	return string(runes) + "…"
 }

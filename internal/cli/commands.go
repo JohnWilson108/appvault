@@ -1,15 +1,12 @@
 package cli
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
-	"github.com/appvault/appvault/internal/library"
+	"github.com/appvault/appvault/internal/core"
 	"github.com/appvault/appvault/internal/reg"
 	"github.com/appvault/appvault/internal/scan"
 	"github.com/appvault/appvault/internal/vault"
@@ -30,18 +27,18 @@ func cmdInit(args []string) error {
 		}
 	}
 	existed := fileExists(filepath.Join(root, vault.MetaFile))
-	v, err := vault.Init(root)
+	svc, err := core.Init(root)
 	if err != nil {
 		return err
 	}
 	if existed {
-		okLine("vault already initialized at %s", v.Root)
+		okLine("vault already initialized at %s", svc.V.Root)
 		return nil
 	}
-	okLine("created vault at %s", v.Root)
-	note("user profiles: %s", v.UserProfilesDir())
+	okLine("created vault at %s", svc.V.Root)
+	note("user profiles: %s", svc.V.UserProfilesDir())
 	note("next: appvault doctor  →  appvault pack --note \"baseline\"")
-	note("tip: `cd %s && git init` to version every snapshot", v.Root)
+	note("tip: `cd %s && git init` to version every snapshot", svc.V.Root)
 	return nil
 }
 
@@ -51,39 +48,35 @@ func cmdList(args []string) error {
 	if _, err := parse(fs, args, "all"); err != nil {
 		return err
 	}
-	v, err := vault.Discover(*vaultDir)
+	svc, err := core.Open(*vaultDir)
 	if err != nil {
 		return err
 	}
-	manifests, warnings := library.Load(v)
-	for _, w := range warnings {
+	for _, w := range svc.Warnings {
 		warnLine("%s", w)
 	}
+	apps := svc.Status(false)
 
 	fmt.Printf("\n%s %s · %s · %d profiles\n\n",
-		bold("AppVault"), Version, dim(v.Root), len(manifests))
+		bold("AppVault"), Version, dim(svc.V.Root), len(apps))
 	fmt.Printf("  %s %s %s %s\n",
 		dim(pad("ID", 16)), dim(pad("NAME", 26)), dim(pad("SOURCE", 9)), dim("STATE"))
 	detected, missing := 0, 0
-	for _, m := range manifests {
+	for _, a := range apps {
 		state := dim("not found")
-		if m.Disabled {
+		if a.Disabled {
 			state = dim("disabled")
-		} else if ok, where := detect(m); ok {
+		} else if a.Detected {
 			state = green("detected")
-			if where != "" {
-				state += dim("  " + shorten(where, 44))
+			if a.Where != "" {
+				state += dim("  " + shorten(a.Where, 44))
 			}
 			detected++
 		} else {
 			missing++
 		}
-		origin := m.Origin
-		if origin != "builtin" {
-			origin = "user"
-		}
 		fmt.Printf("  %s %s %s %s\n",
-			pad(m.ID, 16), pad(shorten(m.Name, 26), 26), pad(dim(origin), 9), state)
+			pad(a.ID, 16), pad(shorten(a.Name, 26), 26), pad(dim(a.Origin), 9), state)
 	}
 	fmt.Printf("\n  %s detected · %s not found\n", green(fmt.Sprint(detected)), dim(fmt.Sprint(missing)))
 	note("pack captures every detected profile by default")
@@ -99,21 +92,20 @@ func cmdDoctor(args []string) error {
 	if _, err := parse(fs, args); err != nil {
 		return err
 	}
-	v, err := vault.Discover(*vaultDir)
+	svc, err := core.Open(*vaultDir)
 	if err != nil {
 		return err
 	}
-	manifests, warnings := library.Load(v)
-	for _, w := range warnings {
+	for _, w := range svc.Warnings {
 		warnLine("%s", w)
 	}
 
-	fmt.Printf("\n%s %s · %s\n", bold("AppVault"), Version, dim(v.Root))
-	for _, m := range manifests {
+	fmt.Printf("\n%s %s · %s\n", bold("AppVault"), Version, dim(svc.V.Root))
+	for _, m := range svc.Manifests {
 		if len(only) > 0 && !containsFold(only, m.ID) {
 			continue
 		}
-		ok, where := detect(m)
+		ok, where := core.Detect(m)
 		heading(m.ID + "  " + dim(m.Name))
 		if ok {
 			infoLine("detected at %s", shorten(where, 66))
@@ -178,7 +170,7 @@ func cmdVerify(args []string) error {
 	if err != nil {
 		return err
 	}
-	v, err := vault.Discover(*vaultDir)
+	svc, err := core.Open(*vaultDir)
 	if err != nil {
 		return err
 	}
@@ -186,52 +178,17 @@ func cmdVerify(args []string) error {
 	if len(pos) > 0 {
 		ref = pos[0]
 	}
-	id, err := v.ResolveSnapshot(ref)
+	res, err := svc.Verify(ref)
 	if err != nil {
 		return err
 	}
-	snap, err := v.LoadSnapshot(id)
-	if err != nil {
-		return err
-	}
-	dir := v.Path(vault.SnapshotsDir, id)
-	bad, total := 0, 0
-	for _, app := range snap.Apps {
-		for _, rec := range app.Files {
-			total++
-			full := filepath.Join(dir, filepath.FromSlash(rec.Path))
-			raw, err := os.ReadFile(full)
-			if err != nil {
-				failLine("%s/%s unreadable: %v", app.ID, rec.Rel, err)
-				bad++
-				continue
-			}
-			sum := sha256.Sum256(raw)
-			if got := hex.EncodeToString(sum[:]); got != rec.SHA256 {
-				failLine("%s/%s hash mismatch", app.ID, rec.Rel)
-				bad++
-			}
+	if len(res.Failed) > 0 {
+		for _, f := range res.Failed {
+			failLine("%s", f)
 		}
-		for _, rec := range app.Registry {
-			total++
-			full := filepath.Join(dir, filepath.FromSlash(rec.Path))
-			raw, err := os.ReadFile(full)
-			if err != nil {
-				failLine("%s %s unreadable: %v", app.ID, rec.Key, err)
-				bad++
-				continue
-			}
-			sum := sha256.Sum256(raw)
-			if got := hex.EncodeToString(sum[:]); got != rec.SHA256 {
-				failLine("%s %s hash mismatch", app.ID, rec.Key)
-				bad++
-			}
-		}
+		return fmt.Errorf("%d of %d records failed verification", len(res.Failed), res.Checked)
 	}
-	if bad > 0 {
-		return fmt.Errorf("%d of %d records failed verification", bad, total)
-	}
-	okLine("snapshot %s verified · %d records", id, total)
+	okLine("snapshot %s verified · %d records", res.SnapshotID, res.Checked)
 	return nil
 }
 
@@ -249,7 +206,7 @@ func cmdNew(args []string) error {
 	if !validID(id) {
 		return fmt.Errorf("id must be lowercase letters, digits, dot, dash or underscore")
 	}
-	v, err := vault.Discover(*vaultDir)
+	svc, err := core.Open(*vaultDir)
 	if err != nil {
 		return err
 	}
@@ -264,7 +221,7 @@ func cmdNew(args []string) error {
 		}
 	}
 
-	dest := filepath.Join(v.UserProfilesDir(), id+".yaml")
+	dest := filepath.Join(svc.V.UserProfilesDir(), id+".yaml")
 	if fileExists(dest) {
 		return fmt.Errorf("%s already exists", dest)
 	}
@@ -305,70 +262,4 @@ func scaffold(id string, cands []string) string {
 	b.WriteString("restore:\n  strategy: overwrite\n")
 	b.WriteString("  # pre:\n  #   - 'taskkill /IM " + id + ".exe /F'\n")
 	return b.String()
-}
-
-// candidates looks for directories whose name contains the profile id.
-func candidates(id string) []string {
-	roots := []string{
-		os.Getenv("APPDATA"),
-		os.Getenv("LOCALAPPDATA"),
-		os.Getenv("PROGRAMDATA"),
-		os.Getenv("USERPROFILE"),
-	}
-	needle := strings.ToLower(id)
-	seen := map[string]bool{}
-	var out []string
-	for _, root := range roots {
-		entries, err := os.ReadDir(root)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if !e.IsDir() || !strings.Contains(strings.ToLower(e.Name()), needle) {
-				continue
-			}
-			full := filepath.Join(root, e.Name())
-			key := strings.ToLower(full)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			out = append(out, full)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-func validID(id string) bool {
-	if id == "" {
-		return false
-	}
-	for _, r := range id {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '-' || r == '_' {
-			continue
-		}
-		return false
-	}
-	return true
-}
-
-func containsFold(list []string, s string) bool {
-	for _, v := range list {
-		if strings.EqualFold(v, s) {
-			return true
-		}
-	}
-	return false
-}
-
-func shorten(s string, n int) string {
-	if displayWidth(s) <= n {
-		return s
-	}
-	runes := []rune(s)
-	for len(runes) > 0 && displayWidth(string(runes))+1 > n {
-		runes = runes[:len(runes)-1]
-	}
-	return string(runes) + "…"
 }

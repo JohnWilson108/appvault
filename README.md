@@ -9,6 +9,17 @@
 
 AppVault 不做整机镜像，也不做云同步。它只做一件事：**把「配置在哪、怎么拿、怎么放回去」写成一份 YAML，然后照着执行。**
 
+![AppVault 界面](docs/screenshot.png)
+
+有两种用法，同一套引擎：
+
+```console
+$ appvault            # 双击 exe 或直接运行，打开图形界面
+$ appvault pack       # 命令行
+```
+
+命令行一条龙：
+
 ```console
 $ appvault pack --note "换机前最后的备份"
   ok vscode           2 files · 1 cmd         864 B
@@ -54,6 +65,7 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 
 ## 特性
 
+- **双击即用的图形界面** — 网页内嵌进二进制，本机回环打开，零运行时依赖；不想点鼠标时全部功能都有等价命令
 - **声明式 Profile** — 每个软件一份 YAML，描述路径、包含/排除规则、注册表键、还原钩子
 - **默认只预览** — `restore` 不加 `--apply` 绝不写盘；`diff` 逐文件展示 `new / changed / same`
 - **还原前自动备份** — 被覆盖的旧文件进 `backups/restore-<时间戳>/`，可手工回退
@@ -117,10 +129,43 @@ snapshot 20261130-212508 · 2026-11-30 21:25 · 2 days ago
 
 ---
 
+## 图形界面
+
+不想敲命令的话，双击 `appvault.exe` 就行（无参数启动即为图形界面，等价于 `appvault gui`）。
+
+界面是**编译进二进制的网页**，启动时在 `127.0.0.1` 上开一个随机端口并打开默认浏览器：
+
+- 依然是**单文件、零运行时**，不需要 Node、WebView2 或任何安装包
+- 页面与接口全部走本机回环，没有任何外部请求；跨域请求会被拒绝（`Origin` 校验 + JSON 内容类型）
+- 关闭那个控制台窗口即退出
+
+三个页签：
+
+| 页签 | 能做什么 |
+|---|---|
+| **备份** | 勾选要备份的应用 → 看实时进度 → 生成快照；底部可写备注 |
+| **历史** | 每份快照的差异 / 校验 / 还原；还原前先给出 `新增 / 变更 / 一致 / 脱敏` 的数量和逐文件列表，确认后才写盘 |
+| **设置** | 仓库位置、机器名、版本、打开仓库目录、校验最新快照 |
+
+界面上做的事和命令行完全一致——都调用同一套 `internal/core`，所以 GUI 里的备份，`appvault diff` 里也能看到。
+
+```console
+$ appvault gui --vault D:\my-vault --port 8080 --no-open
+```
+
+| 参数 | 说明 |
+|---|---|
+| `--vault <dir>` | 指定仓库位置，默认 `%USERPROFILE%\.appvault`（不存在会自动创建） |
+| `--port <n>` | 固定端口，默认随机 |
+| `--no-open` | 不自动打开浏览器 |
+
+---
+
 ## 命令参考
 
 | 命令 | 作用 |
 |---|---|
+| `appvault gui` | 打开图形界面（无参数运行时默认执行它） |
 | `appvault init [dir]` | 创建 vault（默认 `%USERPROFILE%\.appvault`） |
 | `appvault list` | 列出所有 profile 及安装检测结果 |
 | `appvault doctor [-p id]` | 体检：路径是否存在、件数与体积、命中的过滤规则 |
@@ -244,11 +289,11 @@ cd ~/.appvault && git init && git add -A && git commit -m "baseline"
 
 ## 路线图
 
+- [x] **图形界面** — 内嵌页面的本机窗口，零运行时，双击即用
 - [ ] `watch` — 监听配置目录变化，自动生成快照
 - [ ] `export` — 打包成单个 `.zip` / zstd 存档，便于分发
 - [ ] `restore --from <git-url>` — 新机器一条命令拉起
 - [ ] 更多内置 profile：JetBrains 全家桶、Obsidian、Warp、Sublime、Total Commander
-- [ ] Tauri GUI，给不想碰命令行的人
 - [ ] profile 分享仓库 / 校验和签名
 
 欢迎 PR —— 尤其是新 profile，一个 YAML 就够。
@@ -267,13 +312,15 @@ go test -run TestMatchGlob -v ./internal/manifest
 
 ```
 main.go                  入口
+internal/core/           引擎：检测、采集、还原、校验（CLI 与 GUI 共用）
+internal/cli/            命令实现与终端输出
+internal/gui/            本机 HTTP 服务 + 内嵌网页（assets/）
 internal/manifest/       profile schema、校验、glob 匹配
 internal/vars/           %VAR% 与 {placeholder} 展开
 internal/scan/           遍历 / 过滤 / sha256 / 脱敏
 internal/reg/            reg.exe 封装
 internal/vault/          vault 布局与快照索引
 internal/library/        内置 + 用户 profile 合并
-internal/cli/            命令实现与终端输出
 profiles/                内置 profile（go:embed 进二进制）
 ```
 
