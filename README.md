@@ -3,7 +3,7 @@
 > 把 Windows 上每个软件的配置，变成声明式、可版本化、可撤销的一次快照。
 
 [![ci](https://github.com/JohnWilson108/appvault/actions/workflows/ci.yml/badge.svg)](https://github.com/JohnWilson108/appvault/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/appvault/appvault)](https://github.com/JohnWilson108/appvault/releases)
+[![release](https://img.shields.io/github/v/release/JohnWilson108/appvault)](https://github.com/JohnWilson108/appvault/releases)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![go](https://img.shields.io/badge/go-1.23-00ADD8.svg)](go.mod)
 
