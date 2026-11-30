@@ -3,7 +3,7 @@
 id: windowsterminal
 name: Windows Terminal
 homepage: https://aka.ms/terminal
-description: settings.json including profiles, colour schemes and keybindings.
+description: settings.json：终端 profile、配色方案、字号与快捷键。
 
 detect:
   paths:

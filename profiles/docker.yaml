@@ -1,0 +1,22 @@
+# Docker Desktop — only the desktop app's settings.json (resources, WSL engine
+# options, auto-start). Registry credentials live in ~/.docker/config.json in
+# base64 form and are deliberately left out.
+id: docker
+name: Docker Desktop
+homepage: https://www.docker.com
+description: 桌面端设置（CPU/内存分配、WSL 引擎、开机自启、代理）；镜像仓库凭据不入库。
+
+detect:
+  exe: [docker.exe]
+  paths:
+    - '%PROGRAMFILES%\Docker\Docker'
+
+sources:
+  files:
+    - from: '%APPDATA%\Docker\settings.json'
+      optional: true
+    - from: '%APPDATA%\Docker\settings-store.json'
+      optional: true
+
+restore:
+  strategy: overwrite

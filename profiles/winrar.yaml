@@ -1,0 +1,27 @@
+# WinRAR — the .ini holds compression defaults and UI state; rarreg.key is the
+# licence file. Both are small text files, no archive data is collected.
+id: winrar
+name: WinRAR
+homepage: https://www.rarlab.com
+description: WinRAR.ini（压缩默认值、界面语言、路径历史）与授权文件 rarreg.key。
+
+detect:
+  exe: [WinRAR.exe]
+  paths:
+    - '%PROGRAMFILES%\WinRAR'
+    - '%PROGRAMFILES(X86)%\WinRAR'
+    - '%APPDATA%\WinRAR'
+
+sources:
+  files:
+    - from: '%APPDATA%\WinRAR'
+      include:
+        - 'WinRAR.ini'
+        - 'rarreg.key'
+        - '*.theme.ini'
+      exclude:
+        - '**/Themes/**/*.png'
+      optional: true
+
+restore:
+  strategy: overwrite

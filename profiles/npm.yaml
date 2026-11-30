@@ -1,0 +1,26 @@
+# npm — the user-level .npmrc. Registry tokens live here, so the redaction
+# patterns are widened to catch keys like //registry.example.com/:_authToken,
+# which the default ^...$ anchored patterns would miss.
+id: npm
+name: npm
+homepage: https://www.npmjs.com
+description: 用户级 .npmrc（镜像源、代理、作用域）；令牌值入库前自动脱敏。
+
+detect:
+  exe: [npm.cmd, npm.exe]
+  paths:
+    - '%APPDATA%\npm'
+
+sources:
+  files:
+    - from: '%USERPROFILE%\.npmrc'
+      optional: true
+    - from: '%APPDATA%\npm\etc\npmrc'
+      optional: true
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i).*(_auth|authtoken|password|token).*'

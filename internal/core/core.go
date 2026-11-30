@@ -153,8 +153,39 @@ func (s *Service) Status(deep bool) []AppStatus {
 		}
 		out = append(out, st)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sortApps(out)
 	return out
+}
+
+// sortApps groups the grid by how much attention a row deserves:
+//
+//  1. installed and has something to collect — the actual to-do list
+//  2. installed but nothing found      — worth knowing, cannot be backed up
+//  3. not installed                    — a catalogue, kept at the bottom
+//  4. disabled by the user             — parked on purpose
+//
+// Name order inside each group keeps the grid from reshuffling between scans.
+func sortApps(list []AppStatus) {
+	sort.SliceStable(list, func(i, j int) bool {
+		a, b := appRank(list[i]), appRank(list[j])
+		if a != b {
+			return a < b
+		}
+		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+	})
+}
+
+func appRank(a AppStatus) int {
+	switch {
+	case a.Disabled:
+		return 4
+	case !a.Detected:
+		return 3
+	case a.Missing:
+		return 2
+	default:
+		return 1
+	}
 }
 
 // SnapshotInfo is a summary of one snapshot for list views.

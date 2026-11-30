@@ -1,0 +1,18 @@
+# WSL 2 global configuration. Distribution disks live under %LOCALAPPDATA%\Packages
+# and are tens of gigabytes, so only the .wslconfig file is collected.
+id: wsl
+name: WSL 全局配置
+homepage: https://learn.microsoft.com/windows/wsl
+description: .wslconfig（内存/CPU 上限、镜像网络、默认发行版、内核参数）；发行版内的文件不在范围。
+
+detect:
+  paths:
+    - '%USERPROFILE%\.wslconfig'
+
+sources:
+  files:
+    - from: '%USERPROFILE%\.wslconfig'
+      optional: true
+
+restore:
+  strategy: overwrite

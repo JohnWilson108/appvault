@@ -1,0 +1,20 @@
+# Obsidian — the vault registry and UI state. Notes live inside each vault's own
+# folder (possibly gigabytes, possibly synced elsewhere), so they are out of scope.
+id: obsidian
+name: Obsidian
+homepage: https://obsidian.md
+description: 保险库列表与界面设置；笔记内容在各自的 vault 目录里，不在备份范围。
+
+detect:
+  exe: [Obsidian.exe]
+  paths:
+    - '%LOCALAPPDATA%\Obsidian'
+    - '%APPDATA%\obsidian'
+
+sources:
+  files:
+    - from: '%APPDATA%\obsidian\obsidian.json'
+      optional: true
+
+restore:
+  strategy: overwrite

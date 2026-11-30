@@ -1,0 +1,29 @@
+# Scoop — the package manager's own settings. Everything under ~/scoop/apps is
+# installed binaries, not configuration, so only config.json and the bucket /
+# app inventory are collected.
+id: scoop
+name: Scoop
+homepage: https://scoop.sh
+description: Scoop 的 config.json（镜像、代理、aria2 策略）与已装 bucket、应用清单。
+
+detect:
+  exe: [scoop.cmd]
+  paths:
+    - '%USERPROFILE%\scoop\apps\scoop'
+
+sources:
+  files:
+    - from: '%USERPROFILE%\.config\scoop\config.json'
+      optional: true
+  commands:
+    - name: buckets
+      run: scoop bucket list
+    - name: apps
+      run: scoop list
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(token|password|.*_key)$'

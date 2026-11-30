@@ -101,6 +101,7 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 
 ## 特性
 
+- **内置 32 个常用应用规则** — Git、VS Code、Cursor、终端、Scoop/Conda/npm、7-Zip、VLC、Everything、WPS、PowerToys、浏览器书签等开箱即备；扫描后**装了且采得到的排最前**，装了没配置的其次，没装的垫底，每张卡都能看到要采多少文件
 - **自动发现** — 扫描装了什么程序、配置在哪，给出可添加的清单（缓存和索引会被排到后面），一键生成 profile
 - **手动收编任意配置** — 软件自己导出的文件夹、单个 ini/json、甚至 U 盘里拷来的备份，指定路径即可纳入版本管理
 - **看得见、改得动** — 快照内文件树 + 语法高亮查看器 + 编辑器，改完存回快照或直接写回本机
@@ -341,6 +342,73 @@ stdio 传输的 MCP 服务器（JSON-RPC 2.0，一行一条消息），注册到
 `<snapshot>` 可以是 ID、唯一前缀或 `latest`。全局参数 `--vault <dir>`（等价环境变量 `APPVAULT_DIR`）。
 
 ---
+
+## 内置 profile：32 个常用应用
+
+装好就能备，不用自己写规则。列表的顺序就是「该不该管它」的顺序：**装了且采得到的在最前，装了但还没配置的其次，没装的排在最后**，每组内按名称排。
+
+### 开发与终端
+
+| profile | 采集 | 不含 |
+|---|---|---|
+| `git` | `~/.gitconfig`、include、生效配置快照 | 凭据缓存 |
+| `vscode` | User 下的设置、快捷键、片段、profile、扩展清单 | `globalStorage`、`workspaceStorage`、`History` |
+| `cursor` | 同 vscode（Cursor 是 VS Code 分支） | 同上，外加对话状态 |
+| `windowsterminal` | `settings.json`（profile、配色、字号） | — |
+| `powershell7` | `profile.ps1`、PSReadLine 显示选项 | 命令历史（常含粘过的 token） |
+| `npm` / `pnpm` | `.npmrc`、store 与镜像配置 | 依赖实体 |
+| `conda` / `pip` / `uv` | `.condarc`、`pip.ini`、`uv.toml` | 环境包体 |
+| `scoop` | `config.json`、bucket 与应用清单 | `scoop/apps` 里的程序本身 |
+| `ccswitch` | 界面设置与切换历史 | `cc-switch.db`（供应商密钥） |
+| `sublimetext` | `Packages/User` 下的设置与插件配置 | Package Control 缓存 |
+| `wsl` | `.wslconfig`（内存/网络/默认发行版） | 发行版磁盘 |
+| `docker` | Docker Desktop 的 `settings.json` | `~/.docker/config.json` 里的仓库凭据 |
+| `ssh` | `config`、`*.pub`、`known_hosts` | `id_*` 私钥、`*.pem`、`*.ppk` |
+
+### 系统与常用工具
+
+| profile | 采集 | 不含 |
+|---|---|---|
+| `everything` | `Everything.ini` | 索引数据库（会自己重建）、搜索历史 |
+| `7zip` | `HKCU\Software\7-Zip`、便携版 `7zFM.ini` | — |
+| `winrar` | `WinRAR.ini`、`rarreg.key` | 主题图片 |
+| `vlc` | `vlcrc`、`vlc-qt-interface.ini` | 媒体库播放列表、封面缓存 |
+| `flameshot` / `snipaste` | 截图工具的快捷键与保存路径 | 截图文件本身 |
+| `quicklook` | 各插件 `.config` | — |
+| `powertoys` | 各模块 `settings.json`（FancyZones、Run 等） | 日志、更新包 |
+| `motrix` | `Preferences` | Chromium 缓存、会话存储 |
+| `notepadpp` | `config.xml`、快捷键、自定义语言、主题 | `backup/`、`session.xml` |
+| `potplayer` | 偏好（注册表）＋ 便携版 ini | `Cache/` |
+
+### 文档与内容
+
+| profile | 采集 | 不含 |
+|---|---|---|
+| `wps` | `configs/`、`customui/`、界面设置 | 缓存、词典、云盘副本、头像 |
+| `typora` | `conf.user.json`、主题 | — |
+| `obsidian` | 保险库列表与界面设置 | 笔记内容（在各 vault 里） |
+
+### 浏览器（只备书签）
+
+| profile | 采集 | 不含 |
+|---|---|---|
+| `edge` / `chrome` | `Bookmarks`（Default、Profile 1、Profile 2） | `Login Data`、`Cookies`、`Web Data`、`History` |
+
+### 这些永远不进快照
+
+配置备份最容易出的问题不是漏备，而是把不该备的备走了。下面这些，即使和配置文件躺在同一个目录里，内置 profile 也不会去读：
+
+| 类型 | 例子 | 处理方式 |
+|---|---|---|
+| 私钥 | `~/.ssh/id_*`、`*.pem`、`*.ppk` | 白名单只放行 `config`/`*.pub`/`known_hosts` |
+| 浏览器凭据 | `Login Data`、`Cookies`、`Web Data` | 只收 `Bookmarks`，其余不读 |
+| Electron 应用会话 | `Local Storage`、`Network`、`Session Storage` | 只收 `Preferences` |
+| 二进制凭据库 | `cc-switch.db`、`*.kdbx`、钱包文件 | 整文件排除——脱敏只认文本格式 |
+| 聊天记录 | `Documents\WeChat Files`、`Tencent Files` | 不提供对应 profile |
+| 注册表里的加密口令 | WinSCP / Navicat / Xshell 的会话表 | 不提供对应 profile |
+| 代理节点 | Clash / FlClash 的订阅配置 | 不提供对应 profile |
+
+兜底还有一层：JSON / INI / YAML / TOML / XML / `.reg` 里键名像 `apiKey`、`token`、`password` 的值，入库前替换成 `***REDACTED***`，并且**脱敏文件默认不还原**，免得把掩码写回真实配置。规则自己写时，`secrets.patterns` 可以放宽到 `.*_authToken.*` 这类嵌套键名。
 
 ## Profile 参考
 

@@ -1,0 +1,28 @@
+# PowerShell 7 — user profiles and PSReadLine options. The history file is
+# deliberately excluded: it routinely contains pasted tokens and passwords.
+id: powershell7
+name: PowerShell 7
+homepage: https://microsoft.com/powershell
+description: 用户 profile 脚本与 PSReadLine 显示/补全设置；命令历史不入库（常含敏感片段）。
+
+detect:
+  exe: [pwsh.exe]
+  paths:
+    - '%PROGRAMFILES%\PowerShell\7'
+
+sources:
+  files:
+    - from: '%USERPROFILE%\Documents\PowerShell'
+      include:
+        - '*.ps1'
+        - '*.psm1'
+      exclude:
+        - '**/Modules/**'
+        - '**/ConsoleHost_history.txt'
+      optional: true
+    - from: '%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine'
+      include: ['*settings*.json']
+      optional: true
+
+restore:
+  strategy: overwrite

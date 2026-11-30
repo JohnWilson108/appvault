@@ -1,0 +1,25 @@
+# uv — Python toolchain config. Credentials for private indexes can appear in
+# uv.toml, so the redaction patterns cover password/token style keys.
+id: uv
+name: uv
+homepage: https://docs.astral.sh/uv
+description: uv.toml（私有索引、镜像、缓存与链接模式）；不含 Python 解释器与虚拟环境。
+
+detect:
+  exe: [uv.exe, uvx.exe]
+  paths:
+    - '%LOCALAPPDATA%\uv'
+
+sources:
+  files:
+    - from: '%APPDATA%\uv\uv.toml'
+      optional: true
+    - from: '%USERPROFILE%\.config\uv\uv.toml'
+      optional: true
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(password|token|username|.*_key)$'

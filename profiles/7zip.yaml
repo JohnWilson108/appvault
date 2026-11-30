@@ -1,0 +1,25 @@
+# 7-Zip — all preferences are registry values under HKCU. Portable installs keep
+# a 7zFM.ini next to the executable instead, covered by the optional file source.
+id: 7zip
+name: 7-Zip
+homepage: https://www.7-zip.org
+description: 7-Zip 界面与压缩偏好（注册表 HKCU\Software\7-Zip），便携版额外收 7zFM.ini。
+
+detect:
+  exe: [7zFM.exe]
+  paths:
+    - '%PROGRAMFILES%\7-Zip'
+    - '%PROGRAMFILES(X86)%\7-Zip'
+    - '%LOCALAPPDATA%\Programs\7-Zip'
+  registry:
+    - 'HKLM\SOFTWARE\7-Zip'
+
+sources:
+  registry:
+    - key: 'HKCU\Software\7-Zip'
+  files:
+    - from: '%PROGRAMFILES%\7-Zip\7zFM.ini'
+      optional: true
+
+restore:
+  strategy: overwrite

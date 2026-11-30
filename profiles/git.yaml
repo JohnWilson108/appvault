@@ -3,7 +3,7 @@
 id: git
 name: Git
 homepage: https://git-scm.com
-description: Global gitconfig, includes and a snapshot of the effective config.
+description: 全局 gitconfig 与 include 文件，外加一份生效配置的即时快照。
 
 detect:
   exe: [git.exe]

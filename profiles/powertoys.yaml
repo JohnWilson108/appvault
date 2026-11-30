@@ -1,0 +1,29 @@
+# PowerToys — every module writes its own settings.json under one root. Logs,
+# update payloads and the cache are excluded.
+id: powertoys
+name: PowerToys
+homepage: https://learn.microsoft.com/windows/powertoys
+description: 各模块设置（FancyZones 布局、Run 别名、快捷键重映射、粘贴为纯文本等）。
+
+detect:
+  exe: [PowerToys.exe]
+  paths:
+    - '%PROGRAMFILES%\PowerToys'
+    - '%LOCALAPPDATA%\Microsoft\PowerToys'
+
+sources:
+  files:
+    - from: '%LOCALAPPDATA%\Microsoft\PowerToys'
+      include:
+        - 'settings.json'
+        - '**/settings.json'
+      exclude:
+        - '**/Logs/**'
+        - '**/Updates/**'
+        - '**/*.log'
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    - 'taskkill /IM PowerToys.exe /F'

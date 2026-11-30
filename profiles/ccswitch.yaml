@@ -1,0 +1,38 @@
+# CC Switch — provider switching for Claude Code / Codex. The provider table
+# lives in cc-switch.db, a binary SQLite file holding API keys in clear form.
+# Redaction only understands text formats, so that file is excluded on purpose
+# and only the JSON settings / history indexes are collected.
+id: ccswitch
+name: CC Switch
+homepage: https://github.com/farion1231/cc-switch
+description: 供应商切换器的界面设置与切换历史；供应商密钥存于 SQLite，出于安全不入库。
+
+detect:
+  paths:
+    - '%USERPROFILE%\.cc-switch'
+    - '%APPDATA%\com.ccswitch.desktop'
+
+sources:
+  files:
+    - from: '%USERPROFILE%\.cc-switch'
+      include:
+        - 'settings.json'
+        - 'model-pricing.json'
+        - 'live-state.json'
+        - '*history.json'
+      exclude:
+        - '**/cc-switch.db'
+        - '**/backups/**'
+        - '**/logs/**'
+        - '**/skills/**'
+      optional: true
+    - from: '%APPDATA%\com.ccswitch.desktop'
+      include: ['*.json']
+      optional: true
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(api[_-]?key|token|password|secret|.*token)$'

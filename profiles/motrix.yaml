@@ -1,0 +1,24 @@
+# Motrix — an Electron download manager. Everything except Preferences is a
+# Chromium cache, session storage or the task database, so the include list is a
+# single file on purpose.
+id: motrix
+name: Motrix
+homepage: https://motrix.app
+description: 下载器的界面与任务偏好（并发数、保存路径、代理）；缓存与会话数据不入库。
+
+detect:
+  exe: [Motrix.exe]
+  paths:
+    - '%PROGRAMFILES%\Motrix'
+    - '%APPDATA%\Motrix'
+
+sources:
+  files:
+    - from: '%APPDATA%\Motrix'
+      include: ['Preferences']
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    - 'taskkill /IM Motrix.exe /F'

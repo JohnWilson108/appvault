@@ -3,13 +3,14 @@
 id: notepadpp
 name: Notepad++
 homepage: https://notepad-plus-plus.org
-description: Editor config, shortcuts, user-defined languages, themes and plugin settings.
+description: 编辑器配置、快捷键、自定义语言、主题与插件设置。
 
 detect:
   exe: [notepad++.exe]
   paths:
     - '%PROGRAMFILES%\Notepad++'
     - '%PROGRAMFILES(X86)%\Notepad++'
+    - '%APPDATA%\Notepad++'
 
 sources:
   files:

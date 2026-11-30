@@ -1,0 +1,28 @@
+# VLC — preferences and the Qt interface layout. The media library playlist
+# (ml.xspf) and the thumbnail cache are machine-local noise, not settings.
+id: vlc
+name: VLC
+homepage: https://www.videolan.org
+description: 播放器偏好、界面布局与快捷键；媒体库播放列表和缓存不入库。
+
+detect:
+  exe: [vlc.exe]
+  paths:
+    - '%PROGRAMFILES%\VideoLAN\VLC'
+    - '%PROGRAMFILES(X86)%\VideoLAN\VLC'
+
+sources:
+  files:
+    - from: '%APPDATA%\vlc'
+      include:
+        - 'vlcrc'
+        - 'vlc-qt-interface.ini'
+      exclude:
+        - 'ml.xspf'
+        - 'art/**'
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    - 'taskkill /IM vlc.exe /F'

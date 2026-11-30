@@ -1,0 +1,32 @@
+# Conda / Miniconda — .condarc holds the channel list, mirrors and env dir.
+# Environments themselves are gigabytes of packages and are not configuration.
+id: conda
+name: Conda
+homepage: https://docs.conda.io
+description: .condarc 里的 channel、镜像源、env 目录与代理设置；不含任何环境包体。
+
+detect:
+  exe: [conda.exe, conda.bat]
+  paths:
+    - '%USERPROFILE%\anaconda3'
+    - '%USERPROFILE%\miniconda3'
+    - '%LOCALAPPDATA%\anaconda3'
+    - '%LOCALAPPDATA%\miniconda3'
+    - '%PROGRAMDATA%\anaconda3'
+
+sources:
+  files:
+    - from: '%USERPROFILE%\.condarc'
+      optional: true
+    - from: '%USERPROFILE%\.conda\environments.txt'
+      optional: true
+  commands:
+    - name: channels
+      run: conda config --show channels
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(token|password|.*_key)$'

@@ -2,7 +2,7 @@
 # Private keys (id_*) are never copied into the vault.
 id: ssh
 name: OpenSSH client
-description: SSH config, public keys and known_hosts. Private keys are excluded.
+description: SSH 配置、公钥与 known_hosts；私钥永不入库。
 
 detect:
   paths:

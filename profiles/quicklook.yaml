@@ -1,0 +1,19 @@
+# QuickLook — the space-bar previewer. Plugin configs are tiny ini/json files
+# kept next to the main config under one vendor folder.
+id: quicklook
+name: QuickLook
+homepage: https://github.com/QL-Win/QuickLook
+description: 空格预览的开关、界面设置与各插件的独立配置。
+
+detect:
+  paths:
+    - '%APPDATA%\pooi.moe\QuickLook'
+
+sources:
+  files:
+    - from: '%APPDATA%\pooi.moe\QuickLook'
+      include: ['*.config']
+      optional: true
+
+restore:
+  strategy: overwrite

@@ -1,0 +1,26 @@
+# Flameshot — one ini file. Newer builds can carry an image-host token, so the
+# redaction patterns cover it.
+id: flameshot
+name: Flameshot
+homepage: https://flameshot.org
+description: 截图工具的保存路径、快捷键、界面语言与图片上传服务设置。
+
+detect:
+  exe: [flameshot.exe]
+  # The MSI installs under Program Files without putting the exe on PATH, so the
+  # install dir and the config folder are both used as evidence.
+  paths:
+    - '%PROGRAMFILES%\Flameshot'
+    - '%APPDATA%\flameshot'
+
+sources:
+  files:
+    - from: '%APPDATA%\flameshot\flameshot.ini'
+      optional: true
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(token|apikey|api_key|secret|password)$'

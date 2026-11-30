@@ -1,0 +1,32 @@
+# Microsoft Edge — bookmarks only. Cookies, Login Data, Web Data and History are
+# credential stores and are never read by this profile; the include list makes
+# that explicit rather than relying on an exclude list to stay correct.
+id: edge
+name: Edge 书签
+homepage: https://www.microsoft.com/edge
+description: 只备份书签文件。Cookie、保存的密码、自动填充和历史记录一律不读。
+
+detect:
+  exe: [msedge.exe]
+  paths:
+    - '%PROGRAMFILES(X86)%\Microsoft\Edge\Application'
+    - '%PROGRAMFILES%\Microsoft\Edge\Application'
+    - '%LOCALAPPDATA%\Microsoft\Edge\User Data'
+
+sources:
+  files:
+    - from: '%LOCALAPPDATA%\Microsoft\Edge\User Data\Default'
+      include: ['Bookmarks']
+      optional: true
+    - from: '%LOCALAPPDATA%\Microsoft\Edge\User Data\Profile 1'
+      include: ['Bookmarks']
+      optional: true
+    - from: '%LOCALAPPDATA%\Microsoft\Edge\User Data\Profile 2'
+      include: ['Bookmarks']
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    # Edge rewrites Bookmarks on exit and keeps a lock on the profile.
+    - 'taskkill /IM msedge.exe /F'

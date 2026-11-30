@@ -1,0 +1,26 @@
+# Typora — preferences and themes. conf.user.json can hold an image-upload
+# command containing a token, so redaction stays on.
+id: typora
+name: Typora
+homepage: https://typora.io
+description: 主题、导出参数、自动保存与图片上传设置（上传令牌自动脱敏）。
+
+detect:
+  exe: [Typora.exe]
+  paths:
+    - '%PROGRAMFILES%\Typora'
+    - '%APPDATA%\Typora'
+
+sources:
+  files:
+    - from: '%APPDATA%\Typora\conf\conf.user.json'
+      optional: true
+    - from: '%APPDATA%\Typora\themes'
+      optional: true
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(token|password|.*_key|.*secret.*)$'

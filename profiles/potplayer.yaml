@@ -3,7 +3,7 @@
 id: potplayer
 name: PotPlayer
 homepage: https://potplayer.daum.net
-description: Player preferences (registry) plus portable .ini / preset files.
+description: 播放偏好（注册表）与便携版 ini / 预设文件。
 
 detect:
   exe: [PotPlayerMini64.exe, PotPlayerMini.exe]

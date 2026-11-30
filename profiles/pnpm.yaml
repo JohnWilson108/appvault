@@ -1,0 +1,25 @@
+# pnpm — global config only. The content-addressable store (hundreds of MB) is
+# not configuration and is never collected.
+id: pnpm
+name: pnpm
+homepage: https://pnpm.io
+description: pnpm 全局配置（store 路径、镜像源、node 版本策略）；依赖实体不在备份范围。
+
+detect:
+  exe: [pnpm.cmd, pnpm.exe]
+  paths:
+    - '%LOCALAPPDATA%\pnpm'
+
+sources:
+  files:
+    - from: '%LOCALAPPDATA%\pnpm\config\rc'
+      optional: true
+    - from: '%USERPROFILE%\.pnpmrc'
+      optional: true
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i).*(_auth|authtoken|password|token).*'

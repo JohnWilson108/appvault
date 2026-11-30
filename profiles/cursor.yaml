@@ -1,0 +1,41 @@
+# Cursor — a VS Code fork. Same User folder layout, but the chat/composer state
+# under globalStorage is machine-local and can be large, so it stays out.
+id: cursor
+name: Cursor
+homepage: https://cursor.com
+description: 编辑器设置、快捷键、代码片段、自定义 profile 与已装扩展列表。
+
+detect:
+  exe: [Cursor.exe]
+  paths:
+    - '%LOCALAPPDATA%\Programs\cursor'
+    - '%LOCALAPPDATA%\Programs\Cursor'
+    - '%APPDATA%\Cursor'
+
+sources:
+  files:
+    - from: '%APPDATA%\Cursor\User'
+      include:
+        - 'settings.json'
+        - 'keybindings.json'
+        - 'tasks.json'
+        - 'snippets/**'
+        - 'profiles/**'
+      exclude:
+        - '**/workspaceStorage/**'
+        - '**/globalStorage/**'
+        - '**/History/**'
+        - '**/*.vscdb'
+        - '**/*.vscdb.backup'
+        - '**/*.log'
+      optional: true
+  commands:
+    - name: extensions
+      run: cursor --list-extensions
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(api[_-]?key|token|password|secret|.*token)$'

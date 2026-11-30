@@ -1,0 +1,19 @@
+# Snipaste — a single config.ini holding hotkeys, paste-pin behaviour and the
+# default save folder.
+id: snipaste
+name: Snipaste
+homepage: https://www.snipaste.com
+description: 截图/贴图工具的快捷键、贴图默认参数与保存目录。
+
+detect:
+  exe: [Snipaste.exe]
+  paths:
+    - '%APPDATA%\Snipaste'
+
+sources:
+  files:
+    - from: '%APPDATA%\Snipaste\config.ini'
+      optional: true
+
+restore:
+  strategy: overwrite

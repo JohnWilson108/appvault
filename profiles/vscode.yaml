@@ -2,13 +2,14 @@
 id: vscode
 name: Visual Studio Code
 homepage: https://code.visualstudio.com
-description: Editor settings, keybindings, snippets and the extension list.
+description: 编辑器设置、快捷键、代码片段、自定义 profile 与已装扩展列表。
 
 detect:
   exe: [Code.exe, code.cmd]
   paths:
     - '%LOCALAPPDATA%\Programs\Microsoft VS Code'
     - '%PROGRAMFILES%\Microsoft VS Code'
+    - '%APPDATA%\Code'
 
 sources:
   files:

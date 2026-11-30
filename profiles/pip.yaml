@@ -1,0 +1,25 @@
+# pip — three possible locations depending on whether pip was installed with
+# Python, Anaconda or system-wide. All are optional; only existing ones land.
+id: pip
+name: pip
+homepage: https://pip.pypa.io
+description: pip.ini（镜像源、超时、代理、受信主机）；不含任何已装包。
+
+detect:
+  exe: [pip.exe, pip3.exe]
+
+sources:
+  files:
+    - from: '%APPDATA%\pip\pip.ini'
+      optional: true
+    - from: '%USERPROFILE%\pip\pip.ini'
+      optional: true
+    - from: '%PROGRAMDATA%\pip\pip.ini'
+      optional: true
+
+restore:
+  strategy: overwrite
+
+secrets:
+  patterns:
+    - '(?i)^(password|token|.*_key|.*password.*)$'

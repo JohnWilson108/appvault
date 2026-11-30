@@ -1,0 +1,39 @@
+# WPS Office — user settings live under %APPDATA%\kingsoft\office6. The same tree
+# also holds dictionaries, cloud caches, avatars and per-document backups, so the
+# include list is deliberately narrow.
+id: wps
+name: WPS Office
+homepage: https://www.wps.com
+description: 界面设置、自定义功能区与默认保存/备份策略；缓存、词典、云盘副本不入库。
+
+detect:
+  exe: [wps.exe, et.exe, wpp.exe]
+  paths:
+    - '%APPDATA%\kingsoft\office6'
+
+sources:
+  files:
+    - from: '%APPDATA%\kingsoft\office6'
+      include:
+        - 'configs/**'
+        - 'customui/**'
+        - '*.ini'
+        - '*.json'
+      exclude:
+        - '**/cache/**'
+        - '**/backup/**'
+        - '**/dicts/**'
+        - '**/avatars/**'
+        - '**/*.log'
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    - 'taskkill /IM wps.exe /F'
+    - 'taskkill /IM et.exe /F'
+    - 'taskkill /IM wpp.exe /F'
+
+secrets:
+  patterns:
+    - '(?i)^(token|access[_-]?token|password|.*_key)$'

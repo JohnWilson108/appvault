@@ -1,0 +1,30 @@
+# Sublime Text — everything the user customises lives in Packages/User.
+# Package Control's cache and the licence-free Downloads folder are not config.
+id: sublimetext
+name: Sublime Text
+homepage: https://www.sublimetext.com
+description: Packages/User 里的设置、快捷键、插件配置与代码片段。
+
+detect:
+  exe: [sublime_text.exe]
+  paths:
+    - '%PROGRAMFILES%\Sublime Text'
+    - '%PROGRAMFILES%\Sublime Text 3'
+    - '%APPDATA%\Sublime Text'
+    - '%APPDATA%\Sublime Text 3'
+
+sources:
+  files:
+    - from: '%APPDATA%\Sublime Text\Packages\User'
+      exclude:
+        - '**/Package Control.cache/**'
+        - '**/*.sublime-workspace'
+      optional: true
+    - from: '%APPDATA%\Sublime Text 3\Packages\User'
+      exclude:
+        - '**/Package Control.cache/**'
+        - '**/*.sublime-workspace'
+      optional: true
+
+restore:
+  strategy: overwrite

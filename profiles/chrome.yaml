@@ -1,0 +1,30 @@
+# Google Chrome — bookmarks only, for the same reason as the Edge profile:
+# cookie and password databases stay untouched.
+id: chrome
+name: Chrome 书签
+homepage: https://www.google.com/chrome
+description: 只备份书签文件。Cookie、保存的密码、自动填充和历史记录一律不读。
+
+detect:
+  exe: [chrome.exe]
+  paths:
+    - '%PROGRAMFILES%\Google\Chrome\Application'
+    - '%LOCALAPPDATA%\Google\Chrome\Application'
+    - '%LOCALAPPDATA%\Google\Chrome\User Data'
+
+sources:
+  files:
+    - from: '%LOCALAPPDATA%\Google\Chrome\User Data\Default'
+      include: ['Bookmarks']
+      optional: true
+    - from: '%LOCALAPPDATA%\Google\Chrome\User Data\Profile 1'
+      include: ['Bookmarks']
+      optional: true
+    - from: '%LOCALAPPDATA%\Google\Chrome\User Data\Profile 2'
+      include: ['Bookmarks']
+      optional: true
+
+restore:
+  strategy: overwrite
+  pre:
+    - 'taskkill /IM chrome.exe /F'
