@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/appvault/appvault/internal/settings"
 )
 
 const (
@@ -44,12 +46,22 @@ func DefaultRoot() (string, error) {
 	return filepath.Join(home, ".appvault"), nil
 }
 
+// Rebind points the vault at a different directory. Used when the user changes
+// the repository location from the interface.
+func Rebind(root string) (*Vault, error) {
+	return Init(root)
+}
+
 // Discover resolves the vault directory from a flag value, then APPVAULT_DIR,
-// then the default location, and verifies it is initialized.
+// then the saved preference, then the default location, and verifies it is
+// initialized.
 func Discover(flagValue string) (*Vault, error) {
 	root := strings.TrimSpace(flagValue)
 	if root == "" {
 		root = strings.TrimSpace(os.Getenv("APPVAULT_DIR"))
+	}
+	if root == "" {
+		root = strings.TrimSpace(settings.Load().VaultDir)
 	}
 	if root == "" {
 		var err error

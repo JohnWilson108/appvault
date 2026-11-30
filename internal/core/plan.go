@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/appvault/appvault/internal/library"
@@ -173,13 +174,24 @@ func (s *Service) Plan(ref string, ids []string) (*Plan, error) {
 
 // resolveDest maps a snapshot record back to an absolute path on this machine.
 // A source that points at a single file must not have its file name appended
-// twice, so those records resolve to the source path itself.
+// twice, so those records resolve to the source path itself. A record carrying
+// an explicit `to` is written there instead, which is how a hand-made export
+// folder becomes a real config again.
 func resolveDest(rec vault.FileRecord) string {
-	root := vars.Expand(rec.Source)
-	if fi, err := os.Stat(root); err == nil && fi.IsDir() {
-		return filepath.Join(root, filepath.FromSlash(rec.Rel))
+	target := rec.Source
+	if strings.TrimSpace(rec.To) != "" {
+		target = rec.To
 	}
-	if rec.Rel == filepath.Base(root) || rec.Rel == "" {
+	root := vars.Expand(target)
+	if fi, err := os.Stat(root); err == nil && !fi.IsDir() {
+		return root
+	}
+	if rec.Rel == "" {
+		return root
+	}
+	// A single-file source keeps its own name, so the destination is the target
+	// itself rather than target/name/name.
+	if !strings.Contains(rec.Rel, "/") && strings.EqualFold(rec.Rel, filepath.Base(root)) {
 		return root
 	}
 	return filepath.Join(root, filepath.FromSlash(rec.Rel))

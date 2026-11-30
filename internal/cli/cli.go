@@ -42,6 +42,16 @@ func Run(args []string) error {
 		return cmdVerify(rest)
 	case "new":
 		return cmdNew(rest)
+	case "scan":
+		return cmdScan(rest)
+	case "add":
+		return cmdAdd(rest)
+	case "export":
+		return cmdExport(rest)
+	case "cat":
+		return cmdCat(rest)
+	case "config":
+		return cmdConfig(rest)
 	case "version", "--version", "-v":
 		fmt.Printf("appvault %s\n", Version)
 		return nil
@@ -61,6 +71,8 @@ AppVault — declarative config backup for Windows apps
 
   gui                  open the window (also the default when run with no args)
   init [dir]           create a vault (default %USERPROFILE%\.appvault)
+  scan                 find installed apps and suggest profiles
+  add <id> --from <p>  add a profile for a folder or file you picked
   list                 list profiles and whether they are installed
   doctor               inspect paths, sizes and filters of every profile
   pack                 capture installed apps into a new snapshot
@@ -68,7 +80,11 @@ AppVault — declarative config backup for Windows apps
   diff <snapshot>      preview what a restore would change
   restore <snapshot>   write a snapshot back (dry run unless --apply)
   verify <snapshot>    check stored files against their hashes
+  cat <snap> <app/rel> print one stored file
+  export <snapshot>    export to a zip or folder (--out, --folder)
   new <id>             scaffold a profile from detected paths
+  config               show or change saved preferences
+                       (config set vault|export|scan-root <path>)
 
   <snapshot> may be an id, a unique prefix, or "latest".
   Global flag: --vault <dir> (or APPVAULT_DIR)

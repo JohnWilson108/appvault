@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/appvault/appvault/internal/core"
+	"github.com/appvault/appvault/internal/settings"
 	"github.com/appvault/appvault/internal/vault"
 )
 
@@ -36,11 +37,29 @@ type Options struct {
 }
 
 type server struct {
+	// vaultDir is set only when the user passed --vault; otherwise the saved
+	// preference decides, so the Settings tab can move the repository.
 	vaultDir string
 	port     int
 
 	mu   sync.Mutex
 	jobs map[string]*packJob
+
+	disc discoveryCache
+}
+
+// root resolves the active vault directory for this request.
+func (s *server) root() string {
+	if s.vaultDir != "" {
+		return s.vaultDir
+	}
+	if p := settings.Load().VaultDir; p != "" {
+		return p
+	}
+	if p, err := vault.DefaultRoot(); err == nil {
+		return p
+	}
+	return s.vaultDir
 }
 
 type packJob struct {
@@ -95,13 +114,8 @@ func (j *packJob) snapshot() map[string]any {
 
 // Serve starts the local server and blocks until the process is interrupted.
 func Serve(opts Options) error {
-	root := strings.TrimSpace(opts.VaultDir)
-	if root == "" {
-		var err error
-		if root, err = vault.DefaultRoot(); err != nil {
-			return err
-		}
-	}
+	s := &server{vaultDir: strings.TrimSpace(opts.VaultDir), jobs: map[string]*packJob{}}
+	root := s.root()
 	if _, err := core.Open(root); err != nil {
 		// A first run has no vault yet: create one so the window is usable.
 		if _, ierr := core.Init(root); ierr != nil {
@@ -114,7 +128,6 @@ func Serve(opts Options) error {
 	fmt.Printf("  仓库  %s\n", root)
 	fmt.Printf("  机器  %s\n\n", host)
 
-	s := &server{vaultDir: root, jobs: map[string]*packJob{}}
 	ln, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(opts.Port))
 	if err != nil {
 		return err
@@ -162,6 +175,16 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("/api/restore", s.handleRestore)
 	mux.HandleFunc("/api/verify", s.handleVerify)
 	mux.HandleFunc("/api/reveal", s.handleReveal)
+	mux.HandleFunc("/api/discover", s.handleDiscover)
+	mux.HandleFunc("/api/profile", s.handleProfile)
+	mux.HandleFunc("/api/profile/add", s.handleAddProfile)
+	mux.HandleFunc("/api/profile/remove", s.handleRemoveProfile)
+	mux.HandleFunc("/api/tree", s.handleTree)
+	mux.HandleFunc("/api/file", s.handleFile)
+	mux.HandleFunc("/api/file/push", s.handlePush)
+	mux.HandleFunc("/api/export", s.handleExport)
+	mux.HandleFunc("/api/settings", s.handleSettings)
+	mux.HandleFunc("/api/pick", s.handlePick)
 
 	return s.guard(mux)
 }
@@ -189,7 +212,7 @@ func (s *server) guard(next http.Handler) http.Handler {
 	})
 }
 
-func (s *server) svc() (*core.Service, error) { return core.Open(s.vaultDir) }
+func (s *server) svc() (*core.Service, error) { return core.Open(s.root()) }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -361,9 +384,9 @@ func (s *server) handleReveal(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "bad request: " + err.Error()})
 		return
 	}
-	path := s.vaultDir
+	path := s.root()
 	if req.Target == "snapshot" && req.ID != "" {
-		path = filepath.Join(s.vaultDir, vault.SnapshotsDir, req.ID)
+		path = filepath.Join(s.root(), vault.SnapshotsDir, req.ID)
 	}
 	if _, err := os.Stat(path); err != nil {
 		fail(w, err)

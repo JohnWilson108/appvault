@@ -31,6 +31,7 @@
 
   <nav class="tabs" id="tabs">
     <button class="tab active" data-view="backup">备份</button>
+    <button class="tab" data-view="discover">发现</button>
     <button class="tab" data-view="history">历史</button>
     <button class="tab" data-view="settings">设置</button>
   </nav>
@@ -66,8 +67,8 @@
       <div class="tools">
         <span class="muted" id="sel-hint"></span>
         <button class="link" data-select="detected">只选已安装</button>
-        <button class="link" data-select="all">全选</button>
         <button class="link" data-select="none">全不选</button>
+        <button class="link" id="btn-add-manual">+ 手动添加</button>
       </div>
     </div>
 
@@ -76,6 +77,39 @@
     <p class="foot-note">
       配置里出现的密码、token 默认会被替换成 <code>***REDACTED***</code> 再存进仓库，
       这类文件在还原时会被自动跳过，避免把掩码写回真实配置。
+      没在列表里的软件，用「+ 手动添加」指向它的配置目录即可。
+    </p>
+  </section>
+
+  <!-- ───────────── 发现 ───────────── -->
+  <section class="view" id="view-discover">
+
+    <div class="hero">
+      <div class="hero-left">
+        <div class="eyebrow">本机扫描</div>
+        <div class="hero-value" id="disc-count">还没扫描</div>
+        <div class="hero-sub" id="disc-sub">看看这台机器装了哪些软件，配置又放在哪里</div>
+      </div>
+      <div class="hero-right">
+        <button class="btn ghost" id="btn-scan">重新扫描</button>
+        <button class="btn primary" id="btn-add-all" disabled>全部添加</button>
+      </div>
+    </div>
+
+    <div class="section-head">
+      <h2 id="disc-title">可添加的应用</h2>
+      <div class="tools">
+        <span class="muted" id="disc-hint"></span>
+        <button class="link" id="btn-disc-refresh">刷新</button>
+      </div>
+    </div>
+
+    <div class="disc-list" id="disc-list"></div>
+
+    <p class="foot-note">
+      扫描会看 <code>%APPDATA%</code>、<code>%LOCALAPPDATA%</code>、Program Files 和开始菜单，
+      把配置目录和已安装的程序对上号，再按「配置密度」排序，缓存和索引会被排到后面。
+      添加之后生成的就是一份普通 profile，路径和排除规则都可以随时改。
     </p>
   </section>
 
@@ -98,7 +132,18 @@
       <div class="row">
         <div class="row-label">仓库位置</div>
         <div class="row-value mono" id="set-vault">—</div>
-        <button class="btn ghost sm" id="btn-open-vault">打开文件夹</button>
+        <button class="btn ghost sm" id="btn-open-vault">打开</button>
+        <button class="btn ghost sm" id="btn-move-vault">更改</button>
+      </div>
+      <div class="row">
+        <div class="row-label">导出位置</div>
+        <div class="row-value mono" id="set-export">—</div>
+        <button class="btn ghost sm" id="btn-change-export">更改</button>
+      </div>
+      <div class="row">
+        <div class="row-label">扫描范围</div>
+        <div class="row-value" id="set-roots">默认的 APPDATA / Program Files</div>
+        <button class="btn ghost sm" id="btn-add-root">添加目录</button>
       </div>
       <div class="row">
         <div class="row-label">机器名</div>
@@ -107,6 +152,15 @@
       <div class="row">
         <div class="row-label">版本</div>
         <div class="row-value" id="set-version">—</div>
+      </div>
+    </div>
+
+    <div class="section-head"><h2>操作</h2></div>
+    <div class="card rows">
+      <div class="row">
+        <div class="row-label">导出快照</div>
+        <div class="row-value">把最新快照打包成一个 zip，放到你指定的位置</div>
+        <button class="btn ghost sm" id="btn-export">导出 zip</button>
       </div>
       <div class="row">
         <div class="row-label">自检</div>
@@ -122,7 +176,8 @@
         快照就是一堆普通文件夹加一个 JSON 索引，可以直接 <code>git</code> 版本化。
       </p>
       <p>
-        命令行同样可用：<code>appvault pack</code>、<code>appvault diff</code>、<code>appvault restore --apply</code>。
+        命令行同样可用：<code>appvault scan</code>、<code>appvault add</code>、
+        <code>appvault pack</code>、<code>appvault export</code>。
       </p>
       <p class="muted">MIT License · 关闭启动这个界面的命令行窗口即退出。</p>
     </div>

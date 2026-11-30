@@ -4,6 +4,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 let S = { apps: [], snapshots: [], vault: "", version: "", machine: "" };
+let D = null;               // last discovery result
 const sel = new Set();
 let busy = false;
 
@@ -49,7 +50,7 @@ function toast(msg, kind = "") {
     el.style.opacity = "0";
     el.style.transform = "translateY(6px)";
     setTimeout(() => el.remove(), 260);
-  }, 2600);
+  }, 2800);
 }
 
 async function api(path, body) {
@@ -64,6 +65,74 @@ async function api(path, body) {
   try { data = await res.json(); } catch { /* empty body */ }
   if (!res.ok) throw new Error(data.error || "请求失败 (" + res.status + ")");
   return data;
+}
+
+const qs = (o) => Object.entries(o).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+
+function slug(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/* ───────── 语法高亮 ───────── */
+
+const HL = {
+  json: {
+    re: /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|\b(?:true|false|null)\b/g,
+    cls(m, code) {
+      const t = m[0];
+      if (t[0] === "/") return "t-c";
+      if (t[0] === '"') return /^\s*:/.test(code.slice(m.index + t.length)) ? "t-k" : "t-s";
+      if (/^(true|false|null)$/.test(t)) return "t-b";
+      return "t-n";
+    },
+  },
+  yaml: {
+    re: /^[ \t]*#[^\n]*|^[ \t]*-(?=[ \t])|^[ \t]*[^\s#][^:\n]*?(?=[ \t]*:(?:[ \t]|$))|"(?:\\.|[^"\\])*"|'(?:''|[^'])*'|\b(?:true|false|null|yes|no|on|off)\b|-?\b\d+(?:\.\d+)?\b/gm,
+    cls(m) {
+      const t = m[0];
+      if (/^[ \t]*#/.test(t)) return "t-c";
+      if (/^[ \t]*-$/.test(t)) return "t-t";
+      if (t[0] === '"' || t[0] === "'") return "t-s";
+      if (/^(true|false|null|yes|no|on|off)$/i.test(t)) return "t-b";
+      if (/^-?\d/.test(t)) return "t-n";
+      return "t-k";
+    },
+  },
+  xml: {
+    re: /<!--[\s\S]*?-->|<\/?[\w:.-]+|\/?>|[\w:.-]+(?=[ \t]*=)|"(?:[^"]*)"|'(?:[^']*)'/g,
+    cls(m) {
+      const t = m[0];
+      if (t.startsWith("<!--")) return "t-c";
+      if (t[0] === '"' || t[0] === "'") return "t-s";
+      if (t[0] === "<" || t === ">" || t === "/>") return "t-t";
+      return "t-a";
+    },
+  },
+  ini: {
+    re: /^[ \t]*[;#][^\n]*|^\[[^\]\n]*\]|^[ \t]*[^=:;\r\n[][^=:\r\n]*(?=[ \t]*[=:])|"(?:\\.|[^"\\])*"|-?\b\d+(?:\.\d+)?\b/gm,
+    cls(m) {
+      const t = m[0];
+      if (/^[ \t]*[;#]/.test(t)) return "t-c";
+      if (/^\[/.test(t)) return "t-t";
+      if (t[0] === '"') return "t-s";
+      if (/^-?\d/.test(t)) return "t-n";
+      return "t-k";
+    },
+  },
+};
+HL.reg = HL.ini;
+HL.toml = HL.ini;
+
+function highlight(code, lang) {
+  const rule = HL[lang];
+  if (!rule) return esc(code);
+  let out = "", last = 0;
+  for (const m of code.matchAll(rule.re)) {
+    out += esc(code.slice(last, m.index));
+    out += `<span class="${rule.cls(m, code)}">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(code.slice(last));
 }
 
 /* ───────── 状态加载 ───────── */
@@ -119,8 +188,8 @@ function renderApps() {
   const grid = $("#app-grid");
   if (!S.apps.length) {
     grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
-      <h3>没有找到任何应用描述</h3>
-      <p>仓库的 profiles 目录是空的。用命令行 <code>appvault new &lt;id&gt;</code> 新建一份即可。</p>
+      <h3>还没有任何应用</h3>
+      <p>去「发现」页扫一下本机，或者用「+ 手动添加」指定配置目录。</p>
     </div>`;
     return;
   }
@@ -142,14 +211,16 @@ function renderApps() {
         : "这台机器上没有检测到";
 
       const redacted = a.redacted ? `<span class="chip warn">密钥脱敏</span>` : "";
+      const origin = a.origin === "builtin" ? "" : `<span class="chip">自定义</span>`;
 
       return `<label class="app ${on ? "on" : ""} ${usable ? "" : "off"}" data-id="${esc(a.id)}">
         <span class="box"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span>
         <div class="app-body">
-          <div class="app-name">${esc(a.name)} ${badge} ${redacted}</div>
+          <div class="app-name">${esc(a.name)} ${badge} ${redacted} ${origin}</div>
           <div class="app-id">${esc(a.id)}</div>
           <div class="app-meta">${esc(meta)}</div>
         </div>
+        <button class="link" data-rule="${esc(a.id)}" title="编辑采集规则">规则</button>
       </label>`;
     })
     .join("");
@@ -188,6 +259,7 @@ function renderSnapshots() {
         ${s.note ? `<div class="snap-note">${esc(s.note)}</div>` : ""}
       </div>
       <div class="snap-actions">
+        <button class="btn ghost sm" data-act="browse">文件</button>
         <button class="btn ghost sm" data-act="diff">差异</button>
         <button class="btn ghost sm" data-act="verify">校验</button>
         <button class="btn primary sm" data-act="restore">还原</button>
@@ -201,12 +273,19 @@ function renderSettings() {
   $("#set-vault").textContent = S.vault || "—";
   $("#set-machine").textContent = S.machine || "—";
   $("#set-version").textContent = "AppVault " + (S.version || "");
+  const exp = (S.settings && S.settings.export_dir) || "";
+  $("#set-export").textContent = exp || "默认放桌面";
+  const roots = (S.settings && S.settings.scan_roots) || [];
+  $("#set-roots").textContent = roots.length ? roots.join("  ") : "默认的 APPDATA / Program Files";
 }
 
 /* ───────── 弹层 ───────── */
 
-function openSheet(html) {
-  $("#sheet").innerHTML = html;
+function openSheet(html, wide) {
+  const sheet = $("#sheet");
+  sheet.className = "sheet" + (wide ? " wide" : "");
+  sheet.onclick = null; // per-sheet row handlers are re-attached by the caller
+  sheet.innerHTML = html;
   $("#overlay").classList.remove("hidden");
 }
 
@@ -224,14 +303,10 @@ document.addEventListener("keydown", (e) => {
 
 /* ───────── 备份流程 ───────── */
 
-async function startPack() {
-  if (busy) return;
-  const ids = [...sel];
-  if (!ids.length) return toast("先选至少一个应用", "err");
-
+async function runPack(ids, note) {
+  if (busy || !ids.length) return;
   busy = true;
   updateDock();
-  const note = $("#note").value.trim();
 
   openSheet(`
     <div class="sheet-head">
@@ -304,6 +379,12 @@ async function startPack() {
       await load();
     }, 450);
   }, 260);
+}
+
+function startPack() {
+  const ids = [...sel];
+  if (!ids.length) return toast("先选至少一个应用", "err");
+  runPack(ids, $("#note").value.trim());
 }
 
 /* ───────── 差异与还原 ───────── */
@@ -405,13 +486,494 @@ async function doRestore(snapshot) {
     if (res.imported) bits.push(`导入 ${res.imported} 个注册表项`);
     toast(bits.join("，"), "ok");
     if (res.skipped) toast(`${res.skipped} 个含掩码的文件已跳过，请手动补回密钥`, "err");
-    if (res.failed && res.failed.length) toast(`${res.failed.length} 项失败，详见设置页`, "err");
+    if (res.failed && res.failed.length) toast(`${res.failed.length} 项失败`, "err");
     await load();
   } catch (err) {
     busy = false;
     if (btn) { btn.disabled = false; btn.textContent = "确认还原"; }
     toast(err.message, "err");
   }
+}
+
+/* ───────── 发现 ───────── */
+
+async function loadDiscover(refresh) {
+  const list = $("#disc-list");
+  list.innerHTML = `<div class="empty"><h3>正在扫描…</h3><p>读取 APPDATA、Program Files 和开始菜单，大约需要一两秒。</p></div>`;
+  $("#btn-scan").disabled = true;
+  try {
+    D = await api("/api/discover" + (refresh ? "?refresh=1" : ""));
+  } catch (err) {
+    list.innerHTML = `<div class="empty"><h3>扫描失败</h3><p>${esc(err.message)}</p></div>`;
+    $("#btn-scan").disabled = false;
+    return;
+  }
+  $("#btn-scan").disabled = false;
+  renderDiscover();
+}
+
+function renderDiscover() {
+  if (!D) return;
+  const fresh = D.suggestions.filter((s) => !s.covered_by);
+  $("#disc-count").textContent = fresh.length ? `${fresh.length} 个应用可以加进来` : "没找到新的应用";
+  $("#disc-sub").textContent = `扫描了 ${D.scanned} 个配置目录 · ${D.installs} 个已安装程序`;
+  $("#disc-hint").textContent = fresh.length ? `按配置密度排序` : "";
+  $("#btn-add-all").disabled = fresh.length === 0;
+
+  const list = $("#disc-list");
+  if (!D.suggestions.length) {
+    list.innerHTML = `<div class="empty">
+      <h3>没有发现可备份的配置</h3>
+      <p>可以回到「备份」页用「+ 手动添加」直接指定目录。</p>
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = D.suggestions
+    .map((s) => {
+      const covered = !!s.covered_by;
+      const weak = s.score < 25;
+      const chips = covered
+        ? `<span class="chip ok">已有 profile</span>`
+        : weak
+        ? `<span class="chip warn">可能是缓存</span>`
+        : `<span class="chip ok">建议添加</span>`;
+      const dirs = s.configs.map((c) => esc(c.template));
+      const shown = dirs.slice(0, 2).join("<br>") + (dirs.length > 2 ? `<br>…等 ${dirs.length} 个目录` : "");
+      const exts = s.configs.flatMap((c) => c.exts || []).filter(Boolean);
+      const uniq = [...new Set(exts)].slice(0, 5).join(" ");
+      return `<div class="dcard ${covered ? "done" : ""}" data-id="${esc(s.id)}">
+        <div class="dcard-main">
+          <div class="dcard-title"><span class="name">${esc(s.name)}</span>${chips}<span class="app-id">${esc(s.id)}</span></div>
+          <div class="dcard-path">${shown}</div>
+          <div class="dcard-meta">
+            <span>${s.files} 个文件</span><span>${fmtSize(s.size)}</span>
+            ${uniq ? `<span>${esc(uniq)}</span>` : ""}
+            ${s.portable ? "<span>便携版</span>" : ""}
+            ${s.notes && s.notes.length ? `<span>${esc(s.notes[0])}</span>` : ""}
+          </div>
+        </div>
+        <div class="dcard-act">
+          ${covered
+            ? `<button class="btn ghost sm" data-edit="${esc(covered)}">查看规则</button>`
+            : `<button class="btn ghost sm" data-json="1" title="查看将要写入的 profile">规则</button>
+               <button class="btn primary sm" data-add="1">添加并备份</button>`}
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  $("#disc-list").onclick = async (e) => {
+    const card = e.target.closest(".dcard");
+    if (!card) return;
+    const id = card.dataset.id;
+    const s = D.suggestions.find((x) => x.id === id);
+    if (!s) return;
+    if (e.target.closest("[data-edit]")) {
+      return openProfile(e.target.closest("[data-edit]").dataset.edit);
+    }
+    if (e.target.closest("[data-json]")) {
+      return openYAMLPreview(s);
+    }
+    if (e.target.closest("[data-add]")) {
+      card.querySelector("[data-add]").disabled = true;
+      try {
+        await api("/api/profile/add", { yaml: s.yaml || suggestionYAML(s), force: false });
+        toast(`已添加 ${s.name}`, "ok");
+        await load();
+        await runPack([s.id], "扫描添加");
+        loadDiscover(true);
+      } catch (err) {
+        toast(err.message, "err");
+        card.querySelector("[data-add]").disabled = false;
+      }
+    }
+  };
+}
+
+/* 服务端渲染的 YAML 更准，这里退化实现只用于预览。 */
+function suggestionYAML(s) {
+  const lines = [];
+  lines.push("# 由 AppVault 扫描生成");
+  lines.push("id: " + s.id);
+  lines.push("name: '" + String(s.name).replace(/'/g, "''") + "'");
+  lines.push("sources:");
+  lines.push("  files:");
+  for (const c of s.configs) {
+    lines.push("    - from: '" + String(c.template).replace(/'/g, "''") + "'");
+    lines.push("      include:");
+    lines.push("        - '**/*'");
+    lines.push("      exclude:");
+    for (const ex of [
+      "**/Cache/**", "**/cache/**", "**/GPUCache/**", "**/Code Cache/**",
+      "**/Crashpad/**", "**/logs/**", "**/*.log", "**/node_modules/**",
+    ]) lines.push("        - '" + ex + "'");
+    lines.push("      max_file_size: 4194304");
+  }
+  lines.push("restore:");
+  lines.push("  strategy: overwrite");
+  lines.push("secrets:");
+  lines.push("  enabled: true");
+  return lines.join("\n") + "\n";
+}
+
+function openYAMLPreview(s) {
+  const yaml = s.yaml || suggestionYAML(s);
+  openSheet(`
+    <div class="sheet-head">
+      <h3>${esc(s.name)}</h3>
+      <p>点「添加」后会写入 <code>profiles/${esc(s.id)}.yaml</code>，路径和排除规则之后都能改。</p>
+    </div>
+    <div class="sheet-body"><pre class="code" style="border-radius:10px;border:1px solid var(--border)"><code>${highlight(yaml, "yaml")}</code></pre></div>
+    <div class="sheet-foot">
+      <button class="btn ghost" data-close>关闭</button>
+      <button class="btn primary" id="yaml-add">添加到仓库</button>
+    </div>`);
+  $$("[data-close]").forEach((b) => b.addEventListener("click", closeSheet));
+  $("#yaml-add").addEventListener("click", async () => {
+    try {
+      await api("/api/profile/add", { yaml, force: false });
+      closeSheet();
+      toast(`已添加 ${s.name}`, "ok");
+      await load();
+      loadDiscover(true);
+    } catch (err) { toast(err.message, "err"); }
+  });
+}
+
+/* ───────── 手动添加 ───────── */
+
+function openAddDialog() {
+  openSheet(`
+    <div class="sheet-head">
+      <h3>手动添加一个应用</h3>
+      <p>软件自己导出的配置、单个 ini/json 文件、或者别处拷来的配置文件夹，都可以。</p>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>应用名称</label>
+        <input class="input" id="f-name" placeholder="例如 PotPlayer、公司内部工具" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>配置位置（从这里读取）</label>
+        <div class="path-row">
+          <input class="input mono" id="f-from" placeholder="%APPDATA%\\Foo 或 D:\\export\\foo" autocomplete="off">
+          <button class="btn ghost sm" data-pick="folder">浏览…</button>
+        </div>
+        <p class="hint">选文件夹会备份整棵树（自动排除 Cache、logs 等），选单个文件就只备份那个文件。</p>
+      </div>
+      <div class="field">
+        <label>还原到（可选）</label>
+        <div class="path-row">
+          <input class="input mono" id="f-to" placeholder="留空 = 还原到上面的位置" autocomplete="off">
+          <button class="btn ghost sm" data-pick="folder" data-target="f-to">浏览…</button>
+        </div>
+        <p class="hint">如果配置是从 <code>D:\\export\\foo</code> 读的，但程序真正的配置在 <code>%APPDATA%\\Foo</code>，这里就填后者。</p>
+      </div>
+      <div class="field">
+        <label>ID（用作文件名）</label>
+        <input class="input mono" id="f-id" placeholder="自动生成" autocomplete="off">
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn ghost" data-close>取消</button>
+      <button class="btn primary" id="f-save">添加并备份</button>
+    </div>`);
+
+  $$("[data-close]").forEach((b) => b.addEventListener("click", closeSheet));
+  $$("[data-pick]").forEach((b) =>
+    b.addEventListener("click", async () => {
+      const target = b.dataset.target || "f-from";
+      const from = $("#f-from").value.trim();
+      const got = await pickPath(b.dataset.pick, from);
+      if (got) $("#" + target).value = got;
+    })
+  );
+  $("#f-name").addEventListener("input", () => {
+    const idEl = $("#f-id");
+    if (idEl.dataset.touched) return;
+    idEl.value = slug($("#f-name").value);
+  });
+  $("#f-id").addEventListener("input", (e) => { e.target.dataset.touched = "1"; });
+
+  $("#f-save").addEventListener("click", async () => {
+    const name = $("#f-name").value.trim();
+    const from = $("#f-from").value.trim();
+    const to = $("#f-to").value.trim();
+    let id = $("#f-id").value.trim() || slug(name);
+    if (!from) return toast("先选一个配置位置", "err");
+    if (!id) id = "custom-" + Date.now().toString(36);
+    if (!/^[a-z0-9][a-z0-9._-]*$/.test(id)) return toast("ID 只能用 a-z 0-9 . _ -", "err");
+    const btn = $("#f-save");
+    btn.disabled = true;
+    try {
+      await api("/api/profile/add", { id, name: name || id, from, to });
+      closeSheet();
+      toast(`已添加 ${name || id}`, "ok");
+      await load();
+      await runPack([id], "手动添加");
+    } catch (err) {
+      btn.disabled = false;
+      toast(err.message, "err");
+    }
+  });
+}
+
+async function pickPath(kind, start) {
+  try {
+    const res = await api("/api/pick", { kind, start: start || "" });
+    return res.path;
+  } catch (err) {
+    toast(err.message, "err");
+    return "";
+  }
+}
+
+/* ───────── profile 规则编辑 ───────── */
+
+async function openProfile(id) {
+  let p;
+  try {
+    p = await api("/api/profile?id=" + encodeURIComponent(id));
+  } catch (err) {
+    return toast(err.message, "err");
+  }
+  openSheet(`
+    <div class="sheet-head">
+      <h3>${esc(id)} 的采集规则</h3>
+      <p>${p.origin === "builtin" ? "内置 profile，保存会生成一份覆盖它的用户副本。" : esc(p.path)}</p>
+    </div>
+    <div class="sheet-body code-wrap">
+      <textarea class="code code-edit" id="yaml-edit" spellcheck="false" style="min-height:min(52vh,440px)">${esc(p.yaml)}</textarea>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn ghost" data-close>取消</button>
+      <button class="btn primary" id="yaml-save">保存</button>
+    </div>`, true);
+
+  $$("[data-close]").forEach((b) => b.addEventListener("click", closeSheet));
+  $("#yaml-save").addEventListener("click", async () => {
+    try {
+      await api("/api/profile", { id, yaml: $("#yaml-edit").value });
+      closeSheet();
+      toast("规则已保存", "ok");
+      await load();
+    } catch (err) { toast(err.message, "err"); }
+  });
+}
+
+/* ───────── 快照文件树 ───────── */
+
+let browseCtx = null;
+
+async function openTree(snapshot) {
+  let t;
+  try {
+    t = await api("/api/tree?snapshot=" + encodeURIComponent(snapshot));
+  } catch (err) {
+    return toast(err.message, "err");
+  }
+  browseCtx = t;
+  const body = t.apps
+    .map((a) => {
+      const bySrc = new Map();
+      for (const f of a.files) {
+        if (!bySrc.has(f.source)) bySrc.set(f.source, []);
+        bySrc.get(f.source).push(f);
+      }
+      const groups = [...bySrc.entries()]
+        .map(([src, files]) => {
+          const label = files[0].to ? `${src}  →  ${files[0].to}` : src;
+          return `<div class="tree-src">${esc(label)}</div>` +
+            files.map((f) => `<div class="frow" data-app="${esc(a.id)}" data-rel="${esc(f.rel)}" data-kind="file">
+              <span class="fname">${esc(f.rel)}</span>
+              ${f.redacted ? `<span class="chip warn">脱敏</span>` : ""}
+              <span class="fsize">${fmtSize(f.size)}</span>
+            </div>`).join("");
+        })
+        .join("");
+      const regs = a.registry.map((r) => `<div class="tree-src">注册表导出</div>
+        <div class="frow" data-app="${esc(a.id)}" data-rel="${esc(r.key)}" data-kind="registry">
+          <span class="fname">${esc(r.key)}</span><span class="fsize">${fmtSize(r.size)}</span>
+        </div>`).join("");
+      const cmds = a.commands.map((c) => `<div class="frow" data-app="${esc(a.id)}" data-rel="${esc(c.name)}" data-kind="command">
+          <span class="fname">命令输出 · ${esc(c.name)}</span><span class="fsize">${c.exit_code === 0 ? "" : "退出码 " + c.exit_code}</span>
+        </div>`).join("");
+      const count = a.files.length + a.registry.length + a.commands.length;
+      return `<details class="tree-app" open>
+        <summary>${esc(a.name)} <span class="app-id">${esc(a.id)}</span><span class="count">${count} 项</span></summary>
+        ${groups}${regs}${cmds}
+        ${a.notes && a.notes.length ? `<div class="tree-src">${esc(a.notes.slice(0, 3).join(" · "))}</div>` : ""}
+      </details>`;
+    })
+    .join("");
+
+  openSheet(`
+    <div class="sheet-head">
+      <h3>快照 ${esc(t.id)} 里存了什么</h3>
+      <p>${stamp(t.created)} · ${t.apps.length} 个应用 · ${t.total} 个文件 · ${fmtSize(t.size)}${t.note ? " · " + esc(t.note) : ""}</p>
+    </div>
+    <div class="sheet-body">${body || `<div class="empty"><h3>空快照</h3><p>没有任何记录。</p></div>`}</div>
+    <div class="sheet-foot">
+      <button class="btn ghost" data-close>关闭</button>
+      <button class="btn primary" id="tree-restore">还原整份快照</button>
+    </div>`, true);
+
+  $$("[data-close]").forEach((b) => b.addEventListener("click", closeSheet));
+  $("#tree-restore").addEventListener("click", () => showPlan(t.id, "restore"));
+  $("#sheet").onclick = (e) => {
+    const row = e.target.closest(".frow");
+    if (!row) return;
+    openFile(t.id, row.dataset.app, row.dataset.rel, row.dataset.kind);
+  };
+}
+
+/* ───────── 文件查看 / 编辑 ───────── */
+
+async function openFile(snapshot, app, rel, kind) {
+  let v;
+  try {
+    v = await api("/api/file?" + qs({ snapshot, app, rel }));
+  } catch (err) {
+    return toast(err.message, "err");
+  }
+  renderFile(snapshot, v, false, false);
+}
+
+function renderFile(snapshot, v, editing, dirty) {
+  const title = v.kind === "registry" ? v.rel : v.rel.split("/").pop();
+  const metaRows = [];
+  if (v.kind === "file") {
+    metaRows.push(`<span title="${esc(v.source)}">来源 ${esc(v.source)}</span>`);
+    if (v.dest) metaRows.push(`<span title="${esc(v.dest)}">写回 ${esc(v.dest)}</span>`);
+  } else if (v.kind === "registry") {
+    metaRows.push(`<span>注册表导出 · 还原时用 reg import 写回</span>`);
+  } else {
+    metaRows.push(`<span>命令输出 · 只作记录</span>`);
+  }
+
+  const canEdit = !v.binary && !v.too_big;
+  const body = v.binary
+    ? `<div class="empty" style="margin:20px"><h3>二进制文件</h3><p>${fmtSize(v.size)}，不能当文本查看。</p></div>`
+    : v.too_big
+    ? `<div class="empty" style="margin:20px"><h3>文件太大</h3><p>${fmtSize(v.size)}，超过 4 MB 的预览上限。</p></div>`
+    : editing
+    ? `<textarea class="code code-edit" id="file-edit" spellcheck="false">${esc(v.content)}</textarea>`
+    : `<pre class="code"><code>${highlight(v.content, v.lang)}</code></pre>`;
+
+  const foot = editing
+    ? `<button class="btn ghost" id="cancel-edit">取消</button>
+       <button class="btn primary" id="save-file">保存</button>`
+    : `<button class="btn ghost" data-close>关闭</button>
+       ${v.kind === "registry" ? `<button class="btn ghost" id="open-snapshot">回到快照</button>` : ""}
+       ${v.kind === "file" && !v.redacted ? `<button class="btn ghost" id="push-file">写回本机</button>` : ""}
+       ${canEdit ? `<button class="btn primary" id="edit-file">编辑</button>` : ""}`;
+
+  openSheet(`
+    <div class="sheet-head">
+      <h3>${esc(title)}${v.redacted ? ` <span class="chip warn">含掩码</span>` : ""}<span class="chip">${fmtSize(v.size)}</span></h3>
+      <div class="file-meta">${metaRows.join("")}</div>
+    </div>
+    <div class="sheet-body code-wrap">
+      <div class="code-tools">
+        <span>${esc(v.lang || "text")}</span>
+        <span>·</span>
+        <span>${fmtSize(v.size)}</span>
+        ${dirty ? `<span>·</span><span style="color:var(--amber)">未保存</span>` : ""}
+        <span class="spacer"></span>
+        ${v.lang === "json" && !editing ? `<button class="link" id="fmt-json">格式化</button>` : ""}
+      </div>
+      ${body}
+    </div>
+    <div class="sheet-foot">${foot}</div>`, true);
+
+  const close = () => { $("#sheet").onclick = null; closeSheet(); };
+  $$("[data-close]").forEach((b) => b.addEventListener("click", close));
+
+  const fmt = $("#fmt-json");
+  if (fmt) fmt.addEventListener("click", () => {
+    try {
+      v.content = JSON.stringify(JSON.parse(v.content), null, 2);
+      renderFile(snapshot, v, false, false);
+    } catch { toast("不是合法 JSON，无法格式化", "err"); }
+  });
+
+  const edit = $("#edit-file");
+  if (edit) edit.addEventListener("click", () => renderFile(snapshot, v, true, false));
+
+  const cancel = $("#cancel-edit");
+  if (cancel) cancel.addEventListener("click", () => renderFile(snapshot, v, false, false));
+
+  const save = $("#save-file");
+  if (save) save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      const updated = await api("/api/file", { snapshot, app: v.app, rel: v.rel, content: $("#file-edit").value });
+      toast("已保存到快照", "ok");
+      renderFile(snapshot, updated, false, false);
+      await load();
+    } catch (err) {
+      save.disabled = false;
+      toast(err.message, "err");
+    }
+  });
+
+  const push = $("#push-file");
+  if (push) push.addEventListener("click", async () => {
+    if (!confirm(`把这份内容写回本机？\n${v.dest}\n\n被覆盖的旧文件会先备份到仓库的 backups 目录。`)) return;
+    push.disabled = true;
+    try {
+      const res = await api("/api/file/push", { snapshot, app: v.app, rel: v.rel });
+      toast("已写回 " + res.dest, "ok");
+    } catch (err) { toast(err.message, "err"); }
+    push.disabled = false;
+  });
+
+  const back = $("#open-snapshot");
+  if (back) back.addEventListener("click", () => openTree(snapshot));
+}
+
+/* ───────── 设置 ───────── */
+
+async function saveSettings(patch) {
+  const res = await api("/api/settings", patch);
+  await load();
+  D = null;
+  const st = await api("/api/settings");
+  S.settings = st.settings;
+  renderSettings();
+  return res;
+}
+
+function askPath(title, placeholder, initial) {
+  return new Promise((resolve) => {
+    openSheet(`
+      <div class="sheet-head"><h3>${esc(title)}</h3></div>
+      <div class="sheet-body">
+        <div class="field">
+          <label>路径</label>
+          <div class="path-row">
+            <input class="input mono" id="p-val" placeholder="${esc(placeholder)}" value="${esc(initial || "")}">
+            <button class="btn ghost sm" data-pick="folder">浏览…</button>
+          </div>
+          <p class="hint">可以直接粘贴，支持 <code>%APPDATA%</code> 这样的变量。</p>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn ghost" data-close>取消</button>
+        <button class="btn primary" id="p-ok">确定</button>
+      </div>`);
+    $$("[data-close]").forEach((b) => b.addEventListener("click", () => { closeSheet(); resolve(""); }));
+    $$("[data-pick]").forEach((b) => b.addEventListener("click", async () => {
+      const got = await pickPath("folder", $("#p-val").value);
+      if (got) $("#p-val").value = got;
+    }));
+    $("#p-ok").addEventListener("click", () => {
+      const v = $("#p-val").value.trim();
+      closeSheet();
+      resolve(v);
+    });
+  });
 }
 
 /* ───────── 事件绑定 ───────── */
@@ -427,9 +989,16 @@ function showView(name) {
   $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
   document.body.classList.toggle("no-dock", name !== "backup");
+  if (name === "discover" && !D) loadDiscover(false);
 }
 
 $("#app-grid").addEventListener("click", (e) => {
+  const rule = e.target.closest("[data-rule]");
+  if (rule) {
+    e.preventDefault();
+    e.stopPropagation();
+    return openProfile(rule.dataset.rule);
+  }
   const card = e.target.closest(".app");
   if (!card || card.classList.contains("off")) return;
   e.preventDefault();
@@ -447,7 +1016,7 @@ $$("[data-select]").forEach((b) =>
     if (mode !== "none") {
       for (const a of S.apps) {
         if (!a.detected || a.disabled || a.missing) continue;
-        if (mode === "detected" || mode === "all") sel.add(a.id);
+        sel.add(a.id);
       }
     }
     $$(".app").forEach((c) => c.classList.toggle("on", sel.has(c.dataset.id)));
@@ -459,12 +1028,34 @@ $("#btn-pack").addEventListener("click", startPack);
 $("#btn-preview").addEventListener("click", () => showPlan("latest", "diff"));
 $("#btn-restore-latest").addEventListener("click", () => showPlan("latest", "restore"));
 $("#btn-refresh").addEventListener("click", () => load().then(() => toast("已刷新")));
+$("#btn-add-manual").addEventListener("click", openAddDialog);
+
+$("#btn-scan").addEventListener("click", () => { D = null; loadDiscover(true); });
+$("#btn-disc-refresh").addEventListener("click", () => loadDiscover(true));
+$("#btn-add-all").addEventListener("click", async () => {
+  if (!D) return;
+  const fresh = D.suggestions.filter((s) => !s.covered_by);
+  if (!fresh.length) return;
+  const btn = $("#btn-add-all");
+  btn.disabled = true;
+  let ok = 0;
+  for (const s of fresh) {
+    try {
+      await api("/api/profile/add", { yaml: s.yaml || suggestionYAML(s) });
+      ok++;
+    } catch { /* 已存在或校验失败就跳过 */ }
+  }
+  await load();
+  toast(`添加了 ${ok} 个应用，回「备份」页勾选后即可打包`, "ok");
+  loadDiscover(true);
+});
 
 $("#snap-list").addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-act]");
   if (!btn) return;
   const id = btn.closest(".snap").dataset.id;
   const act = btn.dataset.act;
+  if (act === "browse") return openTree(id);
   if (act === "diff") return showPlan(id, "diff");
   if (act === "restore") return showPlan(id, "restore");
   if (act === "verify") {
@@ -484,6 +1075,45 @@ $("#btn-open-vault").addEventListener("click", async () => {
   } catch (err) {
     toast(err.message, "err");
   }
+});
+
+$("#btn-move-vault").addEventListener("click", async () => {
+  const p = await askPath("把仓库放到哪里", "D:\\AppVault 或 %USERPROFILE%\\.appvault", S.vault);
+  if (!p) return;
+  try {
+    await saveSettings({ vault_dir: p });
+    toast("仓库已切换", "ok");
+  } catch (err) { toast(err.message, "err"); }
+});
+
+$("#btn-change-export").addEventListener("click", async () => {
+  const p = await askPath("导出到哪个目录", "D:\\backup", (S.settings && S.settings.export_dir) || "");
+  if (!p) return;
+  try {
+    await saveSettings({ export_dir: p });
+    toast("导出位置已更新", "ok");
+  } catch (err) { toast(err.message, "err"); }
+});
+
+$("#btn-add-root").addEventListener("click", async () => {
+  const p = await pickPath("folder", "");
+  if (!p) return;
+  const roots = ((S.settings && S.settings.scan_roots) || []).concat([p]);
+  try {
+    await saveSettings({ scan_roots: roots });
+    toast("已加入扫描范围", "ok");
+  } catch (err) { toast(err.message, "err"); }
+});
+
+$("#btn-export").addEventListener("click", async () => {
+  const s = latest();
+  if (!s) return toast("还没有快照", "err");
+  const target = await askPath("导出到哪个位置", "D:\\backup 或 D:\\backup\\snapshot.zip", (S.settings && S.settings.export_dir) || "");
+  if (!target) return;
+  try {
+    const res = await api("/api/export", { snapshot: s.id, target });
+    toast("已导出到 " + res.path, "ok");
+  } catch (err) { toast(err.message, "err"); }
 });
 
 $("#btn-verify-latest").addEventListener("click", async () => {
@@ -509,8 +1139,11 @@ $("#theme").addEventListener("click", () => {
 });
 
 load()
-  .then(() => {
+  .then(async () => {
     const view = (location.hash || "").replace("#", "");
-    if (["backup", "history", "settings"].includes(view)) showView(view);
+    if (["backup", "discover", "history", "settings"].includes(view)) showView(view);
+    const st = await api("/api/settings");
+    S.settings = st.settings;
+    renderSettings();
   })
   .catch((err) => toast(err.message, "err"));

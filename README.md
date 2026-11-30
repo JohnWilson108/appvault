@@ -11,6 +11,16 @@ AppVault 不做整机镜像，也不做云同步。它只做一件事：**把「
 
 ![AppVault 界面](docs/screenshot.png)
 
+## 它能做五件事
+
+| 你要的 | AppVault 的做法 |
+|---|---|
+| **软件太多，懒得一个个配** | 扫描本机已装的程序，自动找出它们的配置目录，按「配置密度」排序，一键生成 profile 并备份 |
+| **软件自己导出的配置也要进来** | 「手动添加」指向任意目录或单个文件；`from` 是读取处，`to` 是还原处，两者可以不在同一个地方 |
+| **备份放到我想放的位置** | 仓库位置、导出位置、额外的扫描目录都能在设置里改，`export` 还能打包成 zip 丢进网盘 |
+| **想看备份里到底存了什么** | 快照文件树逐层展开，点开就是原文：JSON / YAML / XML / INI / .reg 都带语法高亮，脱敏处有标记 |
+| **想直接改一改** | 内置编辑器，改完存回快照（自动重算哈希），需要时一键写回本机的真实位置 |
+
 有两种用法，同一套引擎：
 
 ```console
@@ -37,6 +47,28 @@ $ appvault restore latest --apply
   ok restored 11 files, 1 registry key
   replaced files were backed up to ~/.appvault/backups/restore-20261130-215520
 ```
+
+扫描发现了什么：
+
+```console
+$ appvault scan
+AppVault 扫描了 46 个目录 · 找到 148 个程序 · 35 个可备份的新应用
+
+  ID                 NAME                     CONFIG   DETAIL
+  jupyter-notebook   Jupyter Notebook         1        new
+    %APPDATA%\jupyter 19 files · 23.6 KB
+  motrix             Motrix                   1        new
+    %APPDATA%\Motrix 91 files · 14.2 MB
+  ccswitch           ccswitch                 2        new
+    %APPDATA%\com.ccswitch.desktop 305 files · 30.6 MB
+  ...
+```
+
+![自动发现](docs/discover.png)
+
+备份里存了什么，点开就能看：
+
+![文件浏览与编辑](docs/browse.png)
 
 ---
 
@@ -65,6 +97,10 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 
 ## 特性
 
+- **自动发现** — 扫描装了什么程序、配置在哪，给出可添加的清单（缓存和索引会被排到后面），一键生成 profile
+- **手动收编任意配置** — 软件自己导出的文件夹、单个 ini/json、甚至 U 盘里拷来的备份，指定路径即可纳入版本管理
+- **看得见、改得动** — 快照内文件树 + 语法高亮查看器 + 编辑器，改完存回快照或直接写回本机
+- **位置随你定** — 仓库目录、导出目录、额外扫描目录都可配置；`export` 可打包成 zip
 - **双击即用的图形界面** — 网页内嵌进二进制，本机回环打开，零运行时依赖；不想点鼠标时全部功能都有等价命令
 - **声明式 Profile** — 每个软件一份 YAML，描述路径、包含/排除规则、注册表键、还原钩子
 - **默认只预览** — `restore` 不加 `--apply` 绝不写盘；`diff` 逐文件展示 `new / changed / same`
@@ -139,13 +175,14 @@ snapshot 20261130-212508 · 2026-11-30 21:25 · 2 days ago
 - 页面与接口全部走本机回环，没有任何外部请求；跨域请求会被拒绝（`Origin` 校验 + JSON 内容类型）
 - 关闭那个控制台窗口即退出
 
-三个页签：
+四个页签：
 
 | 页签 | 能做什么 |
 |---|---|
-| **备份** | 勾选要备份的应用 → 看实时进度 → 生成快照；底部可写备注 |
-| **历史** | 每份快照的差异 / 校验 / 还原；还原前先给出 `新增 / 变更 / 一致 / 脱敏` 的数量和逐文件列表，确认后才写盘 |
-| **设置** | 仓库位置、机器名、版本、打开仓库目录、校验最新快照 |
+| **备份** | 勾选要备份的应用 → 看实时进度 → 生成快照；「+ 手动添加」收编任意配置目录；每个应用都有「规则」可直接改 YAML |
+| **发现** | 扫描本机，列出可添加的应用及其配置目录、体积、文件类型；单个添加或全部添加，加完立刻备份 |
+| **历史** | 每份快照可「文件 / 差异 / 校验 / 还原」；文件树点开就是原文，能编辑、能写回本机；还原前先给出 `新增 / 变更 / 一致 / 脱敏` 的数量和逐文件列表 |
+| **设置** | 仓库位置、导出位置、额外扫描目录、导出 zip、校验、版本信息 |
 
 界面上做的事和命令行完全一致——都调用同一套 `internal/core`，所以 GUI 里的备份，`appvault diff` 里也能看到。
 
@@ -174,6 +211,11 @@ $ appvault gui --vault D:\my-vault --port 8080 --no-open
 | `appvault diff <snapshot>` | 逐文件预览还原会改什么 |
 | `appvault restore <snapshot> [--apply] [-p id] [--force-redacted]` | 还原；默认 dry-run |
 | `appvault verify <snapshot>` | 用 sha256 校验快照完整性 |
+| `appvault scan [--json] [--add-all] [--add id] [--min-score n]` | 扫描本机，列出/写入可添加的 profile |
+| `appvault add <id> --from <path> [--to <path>] [--name s]` | 为手工指定的目录或文件创建 profile |
+| `appvault export <snapshot> [--out <dir\|zip>] [--folder]` | 导出快照为 zip 或普通目录 |
+| `appvault cat <snapshot> <app>/<rel>` | 直接打印快照里的某个文件 |
+| `appvault config [set vault\|export\|scan-root <path>]` | 查看/修改保存的偏好 |
 | `appvault new <id>` | 扫描 `%APPDATA%` 等目录，生成 profile 骨架 |
 
 `<snapshot>` 可以是 ID、唯一前缀或 `latest`。全局参数 `--vault <dir>`（等价环境变量 `APPVAULT_DIR`）。
@@ -217,6 +259,8 @@ restore:
 | `sources.files[].exclude` | glob 黑名单，优先于 include |
 | `sources.files[].optional` | 路径不存在时静默跳过（推荐给非核心路径） |
 | `sources.files[].max_file_size` | 单文件上限，默认 8 MB |
+| `sources.files[].to` | **还原到别处**：`from` 是读取位置，`to` 是写回位置（手工导出的配置常用） |
+| `sources.files[].label` | 界面里显示的别名，替代原始路径 |
 | `sources.registry[].key` | `HKCU\...` 或 `HKEY_CURRENT_USER\...` 均可 |
 | `sources.commands[].run` | 用 `cmd /c` 执行，输出存为文本（如扩展列表） |
 | `restore.strategy` | `overwrite` / `merge` / `missing-only` |
@@ -290,9 +334,13 @@ cd ~/.appvault && git init && git add -A && git commit -m "baseline"
 ## 路线图
 
 - [x] **图形界面** — 内嵌页面的本机窗口，零运行时，双击即用
+- [x] **自动发现** — 扫描已装程序与配置目录，一键生成 profile
+- [x] **手动收编 + 还原目标重定向** — `add --from --to`
+- [x] **快照文件浏览与编辑** — 语法高亮、就地修改、写回本机
+- [x] **可配置位置** — 仓库 / 导出 / 扫描范围
+- [x] **`export`** — 打包成 zip，便于分发与云备份
 - [ ] `watch` — 监听配置目录变化，自动生成快照
-- [ ] `export` — 打包成单个 `.zip` / zstd 存档，便于分发
-- [ ] `restore --from <git-url>` — 新机器一条命令拉起
+- [ ] `import <zip>` — 新机器上一条命令拉起
 - [ ] 更多内置 profile：JetBrains 全家桶、Obsidian、Warp、Sublime、Total Commander
 - [ ] profile 分享仓库 / 校验和签名
 
@@ -312,9 +360,11 @@ go test -run TestMatchGlob -v ./internal/manifest
 
 ```
 main.go                  入口
-internal/core/           引擎：检测、采集、还原、校验（CLI 与 GUI 共用）
+internal/core/           引擎：检测、采集、还原、校验、浏览/编辑、导出（CLI 与 GUI 共用）
 internal/cli/            命令实现与终端输出
 internal/gui/            本机 HTTP 服务 + 内嵌网页（assets/）
+internal/discover/       扫描已装程序与配置目录，生成 profile
+internal/settings/       保存的偏好（仓库 / 导出 / 扫描范围）
 internal/manifest/       profile schema、校验、glob 匹配
 internal/vars/           %VAR% 与 {placeholder} 展开
 internal/scan/           遍历 / 过滤 / sha256 / 脱敏

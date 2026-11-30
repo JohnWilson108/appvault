@@ -33,9 +33,10 @@ type AppSnapshot struct {
 // FileRecord describes one captured file. Path is snapshot-relative and always
 // uses forward slashes so the vault stays portable across machines.
 type FileRecord struct {
-	Source   string `json:"source"` // original template, e.g. %APPDATA%\Code\User
-	Rel      string `json:"rel"`    // path relative to Source
-	Path     string `json:"path"`   // stored path inside the snapshot
+	Source   string `json:"source"`       // original template, e.g. %APPDATA%\Code\User
+	To       string `json:"to,omitempty"` // restore target override, when it differs from Source
+	Rel      string `json:"rel"`          // path relative to Source
+	Path     string `json:"path"`         // stored path inside the snapshot
 	Size     int64  `json:"size"`
 	SHA256   string `json:"sha256"`
 	Redacted bool   `json:"redacted,omitempty"`

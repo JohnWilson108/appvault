@@ -52,6 +52,31 @@ func TestRedactINI(t *testing.T) {
 	}
 }
 
+func TestRedactXML(t *testing.T) {
+	in := `<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <appSettings>
+    <add key="Startup" value="true" />
+    <add key="Password" value="hunter2" />
+    <add name="apiToken" value="ghp_secret" />
+  </appSettings>
+</configuration>`
+	out, changed := Redact("app.config", []byte(in), patterns())
+	if !changed {
+		t.Fatal("expected redaction")
+	}
+	s := string(out)
+	if strings.Contains(s, "hunter2") || strings.Contains(s, "ghp_secret") {
+		t.Fatalf("secret leaked: %s", s)
+	}
+	if !strings.Contains(s, `value="true"`) {
+		t.Errorf("unrelated attribute was touched: %s", s)
+	}
+	if strings.Count(s, MaskedValue) != 2 {
+		t.Errorf("expected two masks, got: %s", s)
+	}
+}
+
 func TestRedactSkips(t *testing.T) {
 	if _, changed := Redact("app.exe", []byte("password=hunter2"), patterns()); changed {
 		t.Error("binary extension must not be rewritten")

@@ -1,0 +1,292 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/appvault/appvault/internal/core"
+	"github.com/appvault/appvault/internal/discover"
+	"github.com/appvault/appvault/internal/settings"
+	"github.com/appvault/appvault/internal/vault"
+)
+
+// cmdScan reports applications found on this machine together with the
+// configuration directories they keep.
+func cmdScan(args []string) error {
+	fs := newFlagSet("scan", "Find installed applications and suggest profiles.")
+	vaultDir := fs.String("vault", "", "vault directory")
+	asJSON := fs.Bool("json", false, "print raw JSON")
+	addAll := fs.Bool("add-all", false, "write a profile for every new suggestion")
+	var add multiFlag
+	fs.Var(&add, "add", "write profiles for these suggestion ids")
+	minScore := fs.Int("min-score", 0, "hide weak candidates (default 12)")
+	if _, err := parse(fs, args, "json", "add-all"); err != nil {
+		return err
+	}
+	svc, err := core.Open(*vaultDir)
+	if err != nil {
+		return err
+	}
+	roots := settings.Load().ScanRoots
+	res, err := svc.Discover(roots)
+	if err != nil {
+		return err
+	}
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(res)
+	}
+	suggestions := res.Suggestions
+	if *minScore > 0 {
+		suggestions = nil
+		for _, s := range res.Suggestions {
+			if s.Score >= *minScore {
+				suggestions = append(suggestions, s)
+			}
+		}
+	}
+	res.Suggestions = suggestions
+
+	fmt.Printf("\n%s 扫描了 %d 个目录 · 找到 %d 个程序 · %d 个可备份的新应用\n\n",
+		bold("AppVault"), res.Scanned, res.Installs, countNew(res))
+	fmt.Printf("  %s %s %s %s\n", dim(pad("ID", 18)), dim(pad("NAME", 24)), dim(pad("CONFIG", 8)), dim("DETAIL"))
+	for _, s := range res.Suggestions {
+		state := green("new")
+		if s.CoveredBy != "" {
+			state = dim("已有 profile:" + s.CoveredBy)
+		} else if s.Score < 25 {
+			state = yellow("weak")
+		}
+		detail := fmt.Sprintf("%s · %s", plural(s.Files, "file", "files"), vault.HumanSize(s.Size))
+		if len(s.Notes) > 0 {
+			detail += "  " + dim(s.Notes[0])
+		}
+		fmt.Printf("  %s %s %s %s\n  %s %s\n",
+			pad(s.ID, 18), pad(shorten(s.Name, 24), 24), pad(fmt.Sprint(len(s.Configs)), 8), state,
+			dim("  "+shorten(s.Configs[0].Template, 62)), dim(detail))
+	}
+
+	targets := map[string]bool{}
+	for _, id := range add {
+		targets[strings.ToLower(id)] = true
+	}
+	if *addAll {
+		for _, s := range res.Suggestions {
+			if s.CoveredBy == "" {
+				targets[s.ID] = true
+			}
+		}
+	}
+	if len(targets) == 0 {
+		note("appvault scan --add-all   写入全部建议   |   appvault scan --add obsidian,typora")
+		return nil
+	}
+	added := 0
+	for _, s := range res.Suggestions {
+		if !targets[s.ID] || s.CoveredBy != "" {
+			continue
+		}
+		if _, err := svc.AddProfile(core.AddProfileOptions{YAML: s.ProfileYAML()}); err != nil {
+			warnLine("%s: %v", s.ID, err)
+			continue
+		}
+		okLine("added profile %s", s.ID)
+		added++
+	}
+	note("next: appvault pack --note \"第一次扫描\"")
+	_ = added
+	return nil
+}
+
+func countNew(res *discover.Result) int {
+	n := 0
+	for _, s := range res.Suggestions {
+		if s.CoveredBy == "" {
+			n++
+		}
+	}
+	return n
+}
+
+// cmdAdd registers a profile for a directory or file the user points at.
+func cmdAdd(args []string) error {
+	fs := newFlagSet("add", "Add a profile for a folder or file you picked yourself.")
+	vaultDir := fs.String("vault", "", "vault directory")
+	from := fs.String("from", "", "folder or file that holds the configuration")
+	to := fs.String("to", "", "where it should be restored (default: same as --from)")
+	name := fs.String("name", "", "display name")
+	force := fs.Bool("force", false, "overwrite an existing user profile")
+	pos, err := parse(fs, args, "force")
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		return fmt.Errorf("usage: appvault add <id> --from <path> [--to <path>]")
+	}
+	if *from == "" {
+		return fmt.Errorf("--from is required")
+	}
+	svc, err := core.Open(*vaultDir)
+	if err != nil {
+		return err
+	}
+	m, err := svc.AddProfile(core.AddProfileOptions{
+		ID: strings.ToLower(pos[0]), Name: *name, From: *from, To: *to, Force: *force,
+	})
+	if err != nil {
+		return err
+	}
+	okLine("profile %s written to %s", m.ID, filepath.Join(svc.V.UserProfilesDir(), m.ID+".yaml"))
+	for _, f := range m.Sources.Files {
+		if f.To != "" {
+			note("captures %s → restores to %s", f.From, f.To)
+		} else {
+			note("captures %s", f.From)
+		}
+	}
+	note("next: appvault pack -p %s", m.ID)
+	return nil
+}
+
+// cmdExport writes a snapshot into a zip or a plain folder.
+func cmdExport(args []string) error {
+	fs := newFlagSet("export", "Export a snapshot to a zip or folder.")
+	vaultDir := fs.String("vault", "", "vault directory")
+	out := fs.String("out", "", "destination folder or .zip file")
+	folder := fs.Bool("folder", false, "copy as a plain folder instead of a zip")
+	pos, err := parse(fs, args, "folder")
+	if err != nil {
+		return err
+	}
+	svc, err := core.Open(*vaultDir)
+	if err != nil {
+		return err
+	}
+	ref := "latest"
+	if len(pos) > 0 {
+		ref = pos[0]
+	}
+	target := *out
+	if target == "" {
+		target = settings.Load().ExportDir
+	}
+	if target == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			target = filepath.Join(home, "Desktop")
+		}
+	}
+	var path string
+	if *folder {
+		path, err = svc.ExportDir(ref, target)
+	} else {
+		path, err = svc.ExportZip(ref, target)
+	}
+	if err != nil {
+		return err
+	}
+	okLine("exported to %s", path)
+	infoLine("copy it to another machine, then `appvault import %s`", path)
+	return nil
+}
+
+// cmdCat prints one stored file exactly as captured.
+func cmdCat(args []string) error {
+	fs := newFlagSet("cat", "Print a file stored in a snapshot.")
+	vaultDir := fs.String("vault", "", "vault directory")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) < 2 {
+		return fmt.Errorf("usage: appvault cat <snapshot> <app>/<path>")
+	}
+	svc, err := core.Open(*vaultDir)
+	if err != nil {
+		return err
+	}
+	app, rel := splitRef(pos[1])
+	v, err := svc.ReadFile(pos[0], app, rel)
+	if err != nil {
+		return err
+	}
+	if v.Binary {
+		return fmt.Errorf("%s/%s 是二进制文件（%s）", app, rel, vault.HumanSize(v.Size))
+	}
+	fmt.Print(v.Content)
+	if !strings.HasSuffix(v.Content, "\n") {
+		fmt.Println()
+	}
+	return nil
+}
+
+func splitRef(ref string) (string, string) {
+	ref = filepath.ToSlash(ref)
+	if i := strings.Index(ref, "/"); i > 0 {
+		return ref[:i], ref[i+1:]
+	}
+	return ref, ""
+}
+
+// cmdConfig reads and writes the per-user settings file.
+func cmdConfig(args []string) error {
+	fs := newFlagSet("config", "Show or change saved preferences.")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	cur := settings.Load()
+	if len(pos) == 0 {
+		path, _ := settings.Path()
+		fmt.Printf("\n%s\n\n", bold(path))
+		fmt.Printf("  vault      %s\n", orDash(cur.VaultDir))
+		fmt.Printf("  export dir %s\n", orDash(cur.ExportDir))
+		fmt.Printf("  scan roots %s\n", orDash(strings.Join(cur.ScanRoots, ", ")))
+		fmt.Printf("  redact     %v\n", cur.AutoRedact)
+		return nil
+	}
+	switch pos[0] {
+	case "set":
+		if len(pos) < 3 {
+			return fmt.Errorf("usage: appvault config set vault|export <path>")
+		}
+		value := strings.Join(pos[2:], " ")
+		switch pos[1] {
+		case "vault":
+			p := settings.ExpandUser(value)
+			if _, err := vault.Init(p); err != nil {
+				return err
+			}
+			cur.VaultDir = p
+			okLine("default vault is now %s", p)
+		case "export", "export-dir", "out":
+			cur.ExportDir = settings.ExpandUser(value)
+			okLine("export dir is now %s", cur.ExportDir)
+		case "scan-root", "scan":
+			cur.ScanRoots = append(cur.ScanRoots, settings.ExpandUser(value))
+			okLine("added scan root %s", cur.ScanRoots[len(cur.ScanRoots)-1])
+		default:
+			return fmt.Errorf("unknown key %q (vault | export | scan-root)", pos[1])
+		}
+		return settings.Save(cur)
+	case "reset":
+		cur = settings.Default()
+		if err := settings.Save(cur); err != nil {
+			return err
+		}
+		okLine("settings reset")
+		return nil
+	default:
+		return fmt.Errorf("usage: appvault config [set <key> <value> | reset]")
+	}
+}
+
+func orDash(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return dim("(default)")
+	}
+	return s
+}

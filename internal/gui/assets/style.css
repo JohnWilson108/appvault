@@ -574,3 +574,202 @@ main {
   .snap { grid-template-columns: 1fr; }
   .snap-actions { justify-content: flex-start; }
 }
+
+/* ───────── 发现页 ───────── */
+
+.disc-list { display: flex; flex-direction: column; gap: 8px; }
+
+.dcard {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  align-items: center;
+  padding: 13px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  transition: .14s;
+}
+.dcard:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+.dcard.done { opacity: .62; }
+.dcard-main { min-width: 0; }
+.dcard-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.dcard-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dcard-path {
+  margin-top: 4px;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.8px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dcard-meta { margin-top: 4px; font-size: 12px; color: var(--faint); display: flex; gap: 10px; flex-wrap: wrap; }
+.dcard-act { display: flex; gap: 6px; align-items: center; }
+.dcard-act .btn { padding: 6px 12px; font-size: 12.5px; }
+
+/* ───────── 表单 ───────── */
+
+.field { margin-bottom: 16px; }
+.field > label { display: block; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.field .hint { font-size: 11.8px; color: var(--faint); margin: 6px 0 0; line-height: 1.6; }
+.input {
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  padding: 9px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  transition: .15s;
+}
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input.mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+.path-row { display: flex; gap: 8px; }
+.path-row .input { flex: 1; min-width: 0; }
+
+/* ───────── 快照文件浏览 ───────── */
+
+.sheet.wide { width: min(860px, 100%); max-height: min(86vh, 900px); }
+
+.tree-app { border: 1px solid var(--border); border-radius: var(--r-md); margin-bottom: 10px; overflow: hidden; }
+.tree-app > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  cursor: pointer;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  list-style: none;
+}
+.tree-app > summary::-webkit-details-marker { display: none; }
+.tree-app > summary::before {
+  content: "";
+  width: 0; height: 0;
+  border-left: 5px solid var(--faint);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: .15s;
+}
+.tree-app[open] > summary::before { transform: rotate(90deg); }
+.tree-app > summary .count { margin-left: auto; font-weight: 500; font-size: 12px; color: var(--faint); }
+
+.tree-src {
+  padding: 9px 14px 4px;
+  font-size: 11.5px;
+  color: var(--faint);
+  font-family: "Cascadia Code", Consolas, monospace;
+  border-top: 1px solid var(--border);
+}
+.frow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  font-size: 12.8px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+.frow:hover { background: var(--surface-2); border-left-color: var(--accent); }
+.frow .fname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+}
+.frow .fsize { color: var(--faint); font-size: 11.5px; flex: none; }
+
+/* ───────── 代码查看与编辑 ───────── */
+
+.code-wrap { padding: 0 !important; display: flex; flex-direction: column; min-height: 220px; }
+.code-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12px;
+  color: var(--muted);
+  flex: none;
+}
+.code-tools .spacer { flex: 1; }
+.code {
+  margin: 0;
+  padding: 14px 16px;
+  overflow: auto;
+  flex: 1;
+  font-family: "Cascadia Code", Consolas, "SF Mono", monospace;
+  font-size: 12.5px;
+  line-height: 1.62;
+  tab-size: 2;
+  color: var(--text);
+  background: var(--surface);
+  white-space: pre;
+}
+.code code { background: none; border: 0; padding: 0; font-size: inherit; }
+textarea.code-edit {
+  border: 0;
+  outline: none;
+  resize: none;
+  width: 100%;
+  min-height: 320px;
+  background: var(--surface);
+  color: var(--text);
+  white-space: pre;
+}
+.code .t-k { color: var(--tok-key); }
+.code .t-s { color: var(--tok-str); }
+.code .t-n { color: var(--tok-num); }
+.code .t-b { color: var(--tok-bool); }
+.code .t-c { color: var(--tok-com); font-style: italic; }
+.code .t-t { color: var(--tok-tag); }
+.code .t-a { color: var(--tok-attr); }
+
+:root {
+  --tok-key: #2f5ada;
+  --tok-str: #12864d;
+  --tok-num: #b26205;
+  --tok-bool: #8250df;
+  --tok-com: #98a1b0;
+  --tok-tag: #c62f2f;
+  --tok-attr: #8250df;
+}
+html[data-theme="dark"] {
+  --tok-key: #8aa4ff;
+  --tok-str: #6ed39b;
+  --tok-num: #e2a04a;
+  --tok-bool: #c9a2ff;
+  --tok-com: #6d7686;
+  --tok-tag: #f87070;
+  --tok-attr: #c9a2ff;
+}
+
+/* ───────── 步骤条 / 小标记 ───────── */
+
+.badge-added { background: var(--green-soft); color: var(--green); }
+
+.seg { display: flex; gap: 2px; background: var(--surface-2); padding: 3px; border-radius: 8px; }
+.seg button {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px;
+  padding: 5px 12px; border-radius: 6px; cursor: pointer;
+}
+.seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+
+.file-meta { display: flex; flex-direction: column; gap: 2px; margin-top: 7px; }
+.file-meta span {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet-head h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

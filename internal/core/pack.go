@@ -179,6 +179,7 @@ func packApp(snapDir string, m *manifest.Manifest, noRedact bool, maxSize int64)
 			}
 			app.Files = append(app.Files, vault.FileRecord{
 				Source:   src.From,
+				To:       src.To,
 				Rel:      it.Rel,
 				Path:     rel,
 				Size:     it.Entry.Size,

@@ -42,11 +42,17 @@ type Sources struct {
 
 // FileSource is a file or directory tree to collect.
 type FileSource struct {
-	From     string   `yaml:"from"`
+	From string `yaml:"from"`
+	// To overrides where this tree is restored. It matters when From points at
+	// a hand-made export folder (a zip the user unpacked, a "导出配置" dump)
+	// rather than at the application's live config directory.
+	To       string   `yaml:"to"`
 	Include  []string `yaml:"include"`
 	Exclude  []string `yaml:"exclude"`
 	Optional bool     `yaml:"optional"`
 	MaxSize  int64    `yaml:"max_file_size"`
+	// Label is shown in the interface instead of the raw path.
+	Label string `yaml:"label"`
 }
 
 // RegSource is a registry key to export with reg.exe.
@@ -185,6 +191,13 @@ func (m *Manifest) Validate() error {
 	}
 	return nil
 }
+
+// Unmarshal decodes arbitrary YAML into v. Front ends that need to edit a
+// profile as a document rather than as this struct use it.
+func Unmarshal(raw []byte, v any) error { return yaml.Unmarshal(raw, v) }
+
+// Marshal encodes v as YAML.
+func Marshal(v any) ([]byte, error) { return yaml.Marshal(v) }
 
 // HasDetect reports whether the profile can self-detect installation.
 func (m *Manifest) HasDetect() bool {
