@@ -23,7 +23,7 @@ func Load(v *vault.Vault) ([]*manifest.Manifest, []string) {
 	entries, err := profiles.FS.ReadDir(".")
 	if err == nil {
 		for _, e := range entries {
-			if e.IsDir() || !hasYAMLExt(e.Name()) {
+			if e.IsDir() || !hasProfileExt(e.Name()) {
 				continue
 			}
 			raw, err := profiles.FS.ReadFile(e.Name())
@@ -45,7 +45,7 @@ func Load(v *vault.Vault) ([]*manifest.Manifest, []string) {
 	files, err := os.ReadDir(dir)
 	if err == nil {
 		for _, f := range files {
-			if f.IsDir() || !hasYAMLExt(f.Name()) {
+			if f.IsDir() || !hasProfileExt(f.Name()) {
 				continue
 			}
 			path := filepath.Join(dir, f.Name())
@@ -76,7 +76,15 @@ func Find(list []*manifest.Manifest, id string) (*manifest.Manifest, bool) {
 	return nil, false
 }
 
-func hasYAMLExt(name string) bool {
+// hasProfileExt reports whether a file in the user profile directory should be
+// loaded. Both YAML and JSON are accepted: the decoder handles either, and JSON
+// is what people reach for when a profile is generated rather than handwritten.
+func hasProfileExt(name string) bool {
 	lower := strings.ToLower(name)
-	return strings.HasSuffix(lower, ".yaml") || strings.HasSuffix(lower, ".yml")
+	for _, ext := range []string{".yaml", ".yml", ".json"} {
+		if strings.HasSuffix(lower, ext) {
+			return true
+		}
+	}
+	return false
 }

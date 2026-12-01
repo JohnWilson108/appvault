@@ -81,3 +81,43 @@ func TestRedactionDefaults(t *testing.T) {
 		t.Error("redaction should honour enabled: false")
 	}
 }
+
+// A profile written as JSON must parse to exactly the same manifest as its
+// YAML twin. People generating profiles from scripts prefer JSON, and the
+// decoder is shared, so this locks that contract in.
+const sampleJSON = `{
+  "id": "demo",
+  "description": "demo app",
+  "detect": { "exe": ["demo.exe"] },
+  "sources": {
+    "files": [
+      { "from": "%APPDATA%\\Demo", "include": ["*.json"], "exclude": ["Cache/**"], "optional": true }
+    ],
+    "registry": [ { "key": "HKCU\\Software\\Demo", "optional": true } ],
+    "commands": [ { "run": "demo --list" } ]
+  },
+  "restore": { "strategy": "missing", "pre": ["taskkill /IM demo.exe /F"] }
+}`
+
+func TestParseJSON(t *testing.T) {
+	fromYAML, err := Parse([]byte(sample))
+	if err != nil {
+		t.Fatalf("yaml: %v", err)
+	}
+	fromJSON, err := Parse([]byte(sampleJSON))
+	if err != nil {
+		t.Fatalf("json: %v", err)
+	}
+	if fromJSON.ID != "demo" || fromJSON.Name != "demo" {
+		t.Errorf("id/name = %q/%q", fromJSON.ID, fromJSON.Name)
+	}
+	if len(fromJSON.Sources.Files) != 1 || fromJSON.Sources.Files[0].From != fromYAML.Sources.Files[0].From {
+		t.Errorf("files = %+v", fromJSON.Sources.Files)
+	}
+	if len(fromJSON.Sources.Registry) != 1 || fromJSON.Sources.Registry[0].Key != fromYAML.Sources.Registry[0].Key {
+		t.Errorf("registry = %+v", fromJSON.Sources.Registry)
+	}
+	if fromJSON.Strategy() != fromYAML.Strategy() {
+		t.Errorf("strategy = %q, want %q", fromJSON.Strategy(), fromYAML.Strategy())
+	}
+}

@@ -136,8 +136,11 @@ func Load(path string) (*Manifest, error) {
 // Parse decodes and validates a profile from bytes.
 func Parse(raw []byte) (*Manifest, error) {
 	var m Manifest
+	// YAML is a superset of JSON, so one decoder covers both syntaxes and the
+	// JSON form stays a first-class option for people who generate profiles
+	// from code.
 	if err := yaml.Unmarshal(raw, &m); err != nil {
-		return nil, fmt.Errorf("invalid YAML: %w", err)
+		return nil, fmt.Errorf("invalid profile (YAML or JSON): %w", err)
 	}
 	if err := m.Validate(); err != nil {
 		return nil, err

@@ -7,7 +7,7 @@
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![go](https://img.shields.io/badge/go-1.23-00ADD8.svg)](go.mod)
 
-AppVault 不做整机镜像，也不做云同步。它只做一件事：**把「配置在哪、怎么拿、怎么放回去」写成一份 YAML，然后照着执行。**
+AppVault 不做整机镜像，也不做云同步。它只做一件事：**把「配置在哪、怎么拿、怎么放回去」写成一份 YAML（或 JSON，两者等价），然后照着执行。**
 
 ![AppVault 界面](docs/screenshot.png)
 
@@ -110,7 +110,7 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 - **内嵌 fd + grep** — 纯 Go 实现的文件名 / 内容搜索，不用装 ripgrep 或 fd，`Ctrl+K` 直接搜，结果带行号并能跳转
 - **离线语法检查 + AI 审计** — 先本地解析出语法错误（带行号和改法），再可选地让大模型解释每个部分、指出危险设置；接口地址、Key、模型都能自己填，任何 OpenAI 兼容服务都行
 - **可被别的智能体调用（MCP）** — `appvault mcp` 走 stdio 提供 17 个工具：读快照、比对、备份、还原、搜索、语法检查、AI 审计
-- **声明式 Profile** — 每个软件一份 YAML，描述路径、包含/排除规则、注册表键、还原钩子
+- **声明式 Profile** — 每个软件一份 YAML 或 JSON（两种写法都能读），描述路径、包含/排除规则、注册表键、还原钩子
 - **默认只预览** — `restore` 不加 `--apply` 绝不写盘；`diff` 逐文件展示 `new / changed / same`
 - **还原前自动备份** — 被覆盖的旧文件进 `backups/restore-<时间戳>/`，可手工回退
 - **密钥脱敏** — `apiKey` / `token` / `password` 等键的值在入库前替换为 `***REDACTED***`，且**脱敏文件默认不还原**，避免把掩码写回真实配置
@@ -434,6 +434,24 @@ restore:
   pre: ['taskkill /IM PotPlayerMini64.exe /F']
 ```
 
+同一份规则也可以写成 JSON。解码器是同一个（YAML 是 JSON 的超集），字段名与结构完全一致，适合用脚本生成规则：
+
+```json
+{
+  "id": "potplayer",
+  "name": "PotPlayer",
+  "detect": { "exe": ["PotPlayerMini64.exe"], "registry": ["HKCU\\Software\\DAUM\\PotPlayer"] },
+  "sources": {
+    "files": [
+      { "from": "%APPDATA%\\PotPlayerMini64", "include": ["*.ini", "*.dps"], "exclude": ["Cache/**"], "optional": true }
+    ]
+  },
+  "restore": { "strategy": "overwrite", "pre": ["taskkill /IM PotPlayerMini64.exe /F"] }
+}
+```
+
+放进 `~/.appvault/profiles/` 时，`.yaml` / `.yml` / `.json` 三种后缀都会被加载，同一个 `id` 覆盖内置规则。在界面里编辑一份 JSON 规则并保存，落盘仍然是合法 JSON（编辑器内部按 YAML 表达）。
+
 | 字段 | 说明 |
 |---|---|
 | `id` | **必填**，小写字母/数字/`.`/`-`/`_`，决定快照目录名 |
@@ -473,7 +491,7 @@ restore:
 ```
 ~/.appvault/
 ├── vault.json                     # schema 版本、创建时间、机器名
-├── profiles/                      # 用户自定义 profile，同 id 覆盖内置
+├── profiles/                      # 用户自定义 profile（YAML 或 JSON，同 id 覆盖内置）
 ├── snapshots/
 │   └── 20261130-212508/
 │       ├── snapshot.json          # 索引：源模板、相对路径、sha256、脱敏标记

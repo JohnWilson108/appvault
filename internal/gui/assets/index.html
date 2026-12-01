@@ -245,11 +245,11 @@
     <div class="card about">
       <h3>关于</h3>
       <p>
-        AppVault 是一个单文件程序：配置以声明式的 YAML 描述（每个应用一份 profile），
-        快照就是一堆普通文件夹加一个 JSON 索引，可以直接 <code>git</code> 版本化。
+        AppVault 是一个单文件程序：配置以声明式的 YAML 或 JSON 描述（每个应用一份 profile，
+        两种写法等价），快照就是一堆普通文件夹加一个 JSON 索引，可以直接 <code>git</code> 版本化。
       </p>
       <p>
-        窗口用的是系统自带的 Chromium（Edge / Chrome）渲染，没有安装包、没有运行时，
+        窗口由系统自带的 WebView2 渲染，没有安装包、没有额外运行时，
         搜索用的是内嵌的 fd + grep 等价实现，不需要装任何外部工具。
       </p>
       <p>

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -198,7 +199,11 @@ func (s *Service) SaveProfileSource(id, text string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+	body, err := encodeProfileBody(path, text)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, body, 0o644); err != nil {
 		return err
 	}
 	ms, warnings := library.Load(s.V)
@@ -207,8 +212,36 @@ func (s *Service) SaveProfileSource(id, text string) error {
 	return nil
 }
 
+// profilePath returns the file that backs a user profile. An existing file wins
+// over the default name so editing or deleting keeps the original syntax and
+// never leaves a second copy of the same id behind.
 func (s *Service) profilePath(id string) string {
-	return filepath.Join(s.V.UserProfilesDir(), id+".yaml")
+	dir := s.V.UserProfilesDir()
+	for _, ext := range []string{".yaml", ".yml", ".json"} {
+		p := filepath.Join(dir, id+ext)
+		if _, err := os.Stat(p); err == nil {
+			return p
+		}
+	}
+	return filepath.Join(dir, id+".yaml")
+}
+
+// encodeProfileBody keeps a stored profile in the syntax it was authored in.
+// The editor works in YAML, so a .json profile is re-encoded rather than
+// silently replaced by a YAML document with a misleading extension.
+func encodeProfileBody(path, text string) ([]byte, error) {
+	if !strings.EqualFold(filepath.Ext(path), ".json") {
+		return []byte(text), nil
+	}
+	var doc map[string]any
+	if err := manifest.Unmarshal([]byte(text), &doc); err != nil {
+		return nil, fmt.Errorf("JSON profile: %w", err)
+	}
+	raw, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(raw, '\n'), nil
 }
 
 // ── browsing a snapshot ──────────────────────────────────────────────────
