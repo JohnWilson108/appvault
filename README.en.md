@@ -109,6 +109,8 @@ the window follow Windows' day/night switch. Both choices are stored as `theme` 
 in `settings.json`. A scheme never touches the semantic colours — error, success and warning
 keep their meaning.
 
+![Display mode and colour scheme](docs/themes.png)
+
 ```console
 $ appvault --vault D:\my-vault --size 1200,820   # window (default)
 $ appvault gui --no-open                         # serve only, keep the console
@@ -138,7 +140,7 @@ $ appvault shortcut                              # desktop shortcut with the emb
 | `appvault audit <file\|-> [--no-ai] [--json]` | Syntax check plus an optional model review |
 | `appvault new <id>` | Generate a profile skeleton |
 | `appvault mcp [--vault dir]` | Run as an MCP server over stdio |
-| `appvault config [set vault\|export\|scan-root <path>]` | Read or change saved preferences |
+| `appvault config [set vault\|export\|scan-root\|lang\|theme\|accent <value>]` | Read or change saved preferences |
 
 Global flag: `--vault <dir>` (or `APPVAULT_DIR`).
 

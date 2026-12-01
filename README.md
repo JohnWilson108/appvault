@@ -100,6 +100,8 @@ exe 自己创建 Win32 窗口，里面放一个 WebView2 控件，不是浏览�
 两项分别写进 `settings.json` 的 `theme` 与 `accent`，换机器打开还是这套。配色不影响红/绿这类
 功能色——错误、成功、警告永远是它们该有的颜色。
 
+![显示模式与配色](docs/themes.png)
+
 ```console
 $ appvault --vault D:\my-vault --size 1200,820   # 窗口模式（默认）
 $ appvault gui --no-open                         # 只起服务，保留控制台输出
@@ -129,7 +131,7 @@ $ appvault shortcut                              # 用内嵌图标建桌面快�
 | `appvault audit <file\|-> [--no-ai] [--json]` | 语法检查，可选接大模型解释 |
 | `appvault new <id>` | 生成一份 profile 骨架 |
 | `appvault mcp [--vault dir]` | 以 MCP 服务器（stdio）身份运行 |
-| `appvault config [set vault\|export\|scan-root <path>]` | 查看或修改保存的偏好 |
+| `appvault config [set vault\|export\|scan-root\|lang\|theme\|accent <值>]` | 查看或修改保存的偏好 |
 
 全局参数 `--vault <dir>`，也可以设环境变量 `APPVAULT_DIR`。
 
