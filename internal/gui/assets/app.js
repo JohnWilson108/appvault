@@ -294,8 +294,12 @@ function renderSettings() {
   $("#set-export").textContent = exp || t("set.exportDefault");
   const roots = (S.settings && S.settings.scan_roots) || [];
   $("#set-roots").textContent = roots.length ? roots.join("  ") : t("set.rootsDefault");
-  const pref = (S.settings && S.settings.lang) || localStorage.getItem("appvault-lang") || "auto";
-  $$("#set-lang button").forEach((b) => b.classList.toggle("on", b.dataset.lang === pref));
+  const pref = (S.settings && S.settings.lang) || store("appvault-lang") || "auto";
+  $$("#set-lang button").forEach((b) => {
+    const on = b.dataset.lang === pref;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
   $("#lang-code").textContent = LANG === "zh" ? "中" : "EN";
   renderLook();
 }
@@ -1637,7 +1641,10 @@ function applyLook() {
   const dark = LOOK.mode === "dark" || (LOOK.mode === "auto" && systemDark());
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   document.documentElement.dataset.accent = ACCENTS.includes(LOOK.accent) ? LOOK.accent : "violet";
-  $("#theme").setAttribute("aria-pressed", String(dark));
+  // 顶栏那颗按钮的动作是「切到另一边」，提示写的是下一步而不是当前状态。
+  const label = t(dark ? "top.themeToLight" : "top.themeToDark");
+  $("#theme").setAttribute("title", label);
+  $("#theme").setAttribute("aria-label", label);
 }
 
 function setThemeMode(mode) {
@@ -1655,19 +1662,23 @@ function setAccent(accent) {
 function persistLook() {
   const theme = LOOK.mode;
   const accent = LOOK.accent;
-  localStorage.setItem("appvault-theme", theme);
-  localStorage.setItem("appvault-accent", accent);
+  store("appvault-theme", theme);
+  store("appvault-accent", accent);
   S.settings = Object.assign({}, S.settings, { theme, accent });
-  api("/api/settings", { theme, accent }).catch(() => {});
+  api("/api/settings", { theme, accent }).catch(() => toast(t("toast.saveFailed"), "err"));
 }
 
-/* 设置页里那三颗状态灯 */
+/* 设置页两组选择器的选中态：显示模式三段、配色七个圆点 */
 function renderLook() {
-  $$("#set-theme button").forEach((b) => b.classList.toggle("on", b.dataset.mode === LOOK.mode));
+  $$("#set-theme button").forEach((b) => {
+    const on = b.dataset.mode === LOOK.mode;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
   $$("#set-accent .swatch").forEach((b) => {
     const on = b.dataset.a === LOOK.accent;
     b.classList.toggle("on", on);
-    b.setAttribute("aria-checked", String(on));
+    b.setAttribute("aria-pressed", String(on));
   });
   $("#accent-name").textContent = t("accent." + LOOK.accent);
   const dark = document.documentElement.dataset.theme === "dark";
@@ -1677,7 +1688,7 @@ function renderLook() {
 
 $("#set-accent").innerHTML = ACCENTS.map(
   (a) =>
-    `<button class="swatch" data-a="${a}" data-t-aria="accent.${a}" data-t-title="accent.${a}" role="radio" aria-checked="false"></button>`
+    `<button class="swatch" data-a="${a}" data-t-aria="accent.${a}" data-t-title="accent.${a}" aria-pressed="false"></button>`
 ).join("");
 /* 插入发生在 applyStatic 之后，先手工填一次；之后切语言由 applyStatic 接管。 */
 $$("#set-accent .swatch").forEach((b) => {
@@ -1719,8 +1730,8 @@ if (window.matchMedia) {
 }
 
 /* 首屏先按 localStorage 上色，避免白闪；settings.json 到了再校正。 */
-LOOK.mode = localStorage.getItem("appvault-theme") || "auto";
-LOOK.accent = localStorage.getItem("appvault-accent") || "violet";
+LOOK.mode = store("appvault-theme");
+LOOK.accent = store("appvault-accent") || "violet";
 applyLook();
 
 /* 语言：切完立刻重画，不重载页面；偏好写回 settings.json，换机器也记得。 */
@@ -1732,6 +1743,7 @@ function persistLang(pref) {
 
 window.onLangChange = () => {
   applyStatic();
+  applyLook(); // 顶栏按钮的提示跟着语言走
   renderHero();
   renderApps();
   renderSnapshots();
@@ -1769,7 +1781,7 @@ load()
     const st = await api("/api/settings");
     S.settings = st.settings;
     // settings.json 里的选择优先，localStorage 只是首屏防闪烁。
-    setLang((st.settings && st.settings.lang) || localStorage.getItem("appvault-lang") || "auto");
+    setLang((st.settings && st.settings.lang) || store("appvault-lang") || "auto");
     setThemeMode((st.settings && st.settings.theme) || LOOK.mode);
     setAccent((st.settings && st.settings.accent) || LOOK.accent);
     renderSettings();

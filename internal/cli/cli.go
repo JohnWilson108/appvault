@@ -106,7 +106,7 @@ AppVault — declarative config backup for Windows apps
   shortcut             put an AppVault icon on the desktop
   new <id>             scaffold a profile from detected paths
   config               show or change saved preferences
-                       (config set vault|export|scan-root <path>)
+                       (config set vault|export|scan-root|lang|theme|accent)
 
   <snapshot> may be an id, a unique prefix, or "latest".
   Global flag: --vault <dir> (or APPVAULT_DIR)

@@ -102,7 +102,7 @@
         <span id="lang-code">中</span>
       </button>
 
-      <button class="icon-btn" id="theme" data-t-title="top.theme">
+      <button class="icon-btn" id="theme">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
           <path class="ic-moon" d="M20.4 14.6A8.6 8.6 0 019.4 3.6a8.6 8.6 0 1011 11z"/>
           <g class="ic-sun"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></g>
@@ -229,7 +229,7 @@
         <div class="row">
           <div class="row-label" data-t="set.lang">界面语言</div>
           <div class="row-value">
-            <div class="seg small" id="set-lang">
+            <div class="seg small" id="set-lang" role="group" data-t-aria="set.lang">
               <button data-lang="auto" data-t="lang.auto">跟随系统</button>
               <button data-lang="zh" data-t="lang.zh">简体中文</button>
               <button data-lang="en" data-t="lang.en">English</button>
@@ -240,7 +240,7 @@
         <div class="row">
           <div class="row-label" data-t="set.themeMode">显示模式</div>
           <div class="row-value">
-            <div class="seg small" id="set-theme">
+            <div class="seg small" id="set-theme" role="group" data-t-aria="set.themeMode">
               <button data-mode="auto" data-t="theme.auto">跟随系统</button>
               <button data-mode="light" data-t="theme.light">浅色</button>
               <button data-mode="dark" data-t="theme.dark">深色</button>
@@ -251,7 +251,7 @@
         <div class="row">
           <div class="row-label" data-t="set.accent">配色</div>
           <div class="row-value">
-            <div class="swatches" id="set-accent"></div>
+            <div class="swatches" id="set-accent" role="group" data-t-aria="set.accent"></div>
           </div>
           <div class="row-act"><span class="muted tiny" id="accent-name">—</span></div>
         </div>

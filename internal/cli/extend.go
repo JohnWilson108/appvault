@@ -268,12 +268,15 @@ func cmdConfig(args []string) error {
 		fmt.Printf("  export dir %s\n", orDash(cur.ExportDir))
 		fmt.Printf("  scan roots %s\n", orDash(strings.Join(cur.ScanRoots, ", ")))
 		fmt.Printf("  redact     %v\n", cur.AutoRedact)
+		fmt.Printf("  language   %s\n", orDefault(cur.Lang, "auto"))
+		fmt.Printf("  appearance %s\n", orDefault(cur.Theme, "auto"))
+		fmt.Printf("  accent     %s\n", orDefault(cur.Accent, "violet"))
 		return nil
 	}
 	switch pos[0] {
 	case "set":
 		if len(pos) < 3 {
-			return fmt.Errorf("usage: appvault config set vault|export <path>")
+			return fmt.Errorf("usage: appvault config set vault|export|scan-root|lang|theme|accent <value>")
 		}
 		value := strings.Join(pos[2:], " ")
 		switch pos[1] {
@@ -290,8 +293,29 @@ func cmdConfig(args []string) error {
 		case "scan-root", "scan":
 			cur.ScanRoots = append(cur.ScanRoots, settings.ExpandUser(value))
 			okLine("added scan root %s", cur.ScanRoots[len(cur.ScanRoots)-1])
+		case "lang", "language":
+			v, err := oneOf(value, "auto", "zh", "en")
+			if err != nil {
+				return err
+			}
+			cur.Lang = v
+			okLine("interface language is now %s", v)
+		case "theme", "appearance":
+			v, err := oneOf(value, "auto", "light", "dark")
+			if err != nil {
+				return err
+			}
+			cur.Theme = v
+			okLine("appearance is now %s", v)
+		case "accent", "color", "colour":
+			v, err := oneOf(value, "violet", "blue", "teal", "green", "rose", "amber", "graphite")
+			if err != nil {
+				return err
+			}
+			cur.Accent = v
+			okLine("accent is now %s", v)
 		default:
-			return fmt.Errorf("unknown key %q (vault | export | scan-root)", pos[1])
+			return fmt.Errorf("unknown key %q (vault | export | scan-root | lang | theme | accent)", pos[1])
 		}
 		return settings.Save(cur)
 	case "reset":
@@ -311,4 +335,22 @@ func orDash(s string) string {
 		return dim("(default)")
 	}
 	return s
+}
+
+func orDefault(s, fallback string) string {
+	if strings.TrimSpace(s) == "" {
+		return fallback
+	}
+	return s
+}
+
+// oneOf 把用户输入收到固定取值上，避免写进 settings.json 的值前端认不出来。
+func oneOf(value string, allowed ...string) (string, error) {
+	v := strings.ToLower(strings.TrimSpace(value))
+	for _, a := range allowed {
+		if v == a {
+			return v, nil
+		}
+	}
+	return "", fmt.Errorf("%q is not one of %s", value, strings.Join(allowed, " | "))
 }

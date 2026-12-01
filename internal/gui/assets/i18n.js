@@ -1,17 +1,29 @@
 /* AppVault 界面文案 — 中文是基准，英文缺键时回退中文。
    带 | 的英文串按单复数分成两段；{name} 是占位符。 */
 
+/* 主题、语言这些偏好都会落到 localStorage 做首屏防闪。
+   隐私模式或配额满时 setItem 会抛，别让一次异常把整个初始化打断。 */
+function store(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    localStorage.setItem(key, value);
+  } catch (e) {
+    /* 存不下就算了，settings.json 才是权威 */
+  }
+  return value === undefined ? null : value;
+}
+
 const AV_I18N = {
   zh: {
     /* ── 框架 ── */
-    "app.title": "AppVault · 软件配置备份",
     "app.tagline": "把软件配置存成一份可回滚的快照",
     "nav.apps": "应用",
     "nav.backup": "备份",
     "nav.history": "历史",
     "nav.settings": "设置",
     "top.search": "搜索配置",
-    "top.theme": "切换深浅色",
+    "top.themeToDark": "切到深色",
+    "top.themeToLight": "切到浅色",
     "top.lang": "界面语言",
     "btn.cancel": "取消",
     "btn.close": "关闭",
@@ -62,6 +74,7 @@ const AV_I18N = {
     "warn.unreadable": "有 {n} 个配置文件读不出来：",
     "toast.copied": "已复制",
     "toast.refreshed": "已刷新",
+    "toast.saveFailed": "设置没写进 settings.json，下次启动会回到上次选择",
 
     /* ── 备份页 ── */
     "hero.eyebrow": "最近一次备份",
@@ -144,7 +157,6 @@ const AV_I18N = {
     "snap.empty.title": "还没有快照",
     "snap.empty.sub": "回到「备份」页，点一下按钮就会生成第一份。",
     "snap.latest": "最新",
-    "snap.actions": "操作",
 
     /* ── 设置 ── */
     "set.general": "一般",
@@ -248,7 +260,6 @@ const AV_I18N = {
     "pack.redacted": "{n} 处脱敏",
     "pack.skip": "跳过",
     "pack.fail": "失败",
-    "pack.done": "备份完成",
     "toast.saved": "已保存快照 {id}（{n} 个应用 · {size}）",
     "toast.pickFirst": "先选至少一个应用",
     "toast.added": "已添加 {name}",
@@ -379,14 +390,14 @@ const AV_I18N = {
 
   en: {
     /* ── shell ── */
-    "app.title": "AppVault · Software config backups",
     "app.tagline": "Every app's settings, saved as a snapshot you can roll back to",
     "nav.apps": "Apps",
     "nav.backup": "Backup",
     "nav.history": "History",
     "nav.settings": "Settings",
     "top.search": "Search configs",
-    "top.theme": "Toggle theme",
+    "top.themeToDark": "Switch to dark",
+    "top.themeToLight": "Switch to light",
     "top.lang": "Language",
     "btn.cancel": "Cancel",
     "btn.close": "Close",
@@ -437,6 +448,7 @@ const AV_I18N = {
     "warn.unreadable": "{n} config file could not be read:|{n} config files could not be read:",
     "toast.copied": "Copied",
     "toast.refreshed": "Refreshed",
+    "toast.saveFailed": "Could not write settings.json; the next launch falls back to the previous choice",
 
     /* ── backup view ── */
     "hero.eyebrow": "Latest backup",
@@ -519,7 +531,6 @@ const AV_I18N = {
     "snap.empty.title": "No snapshots yet",
     "snap.empty.sub": "Go to the Backup tab and press the button to make the first one.",
     "snap.latest": "latest",
-    "snap.actions": "Actions",
 
     /* ── settings ── */
     "set.general": "General",
@@ -623,7 +634,6 @@ const AV_I18N = {
     "pack.redacted": "{n} redacted",
     "pack.skip": "Skipped",
     "pack.fail": "Failed",
-    "pack.done": "Backup finished",
     "toast.saved": "Saved snapshot {id} ({n} apps · {size})",
     "toast.pickFirst": "Select at least one app first",
     "toast.added": "Added {name}",
@@ -816,12 +826,12 @@ function applyLang(pref) {
 }
 
 function setLang(pref) {
-  localStorage.setItem(AV_LANG_KEY, pref);
+  store(AV_LANG_KEY, pref);
   applyLang(pref);
 }
 
 (function initLang() {
-  const saved = localStorage.getItem(AV_LANG_KEY) || "auto";
+  const saved = store(AV_LANG_KEY) || "auto";
   LANG = resolveLang(saved);
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
   document.documentElement.dataset.lang = LANG;

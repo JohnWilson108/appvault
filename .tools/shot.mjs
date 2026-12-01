@@ -6,8 +6,9 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-const EDGE = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-const [url, out, evalJs, waitMs] = process.argv.slice(2);
+// 装到别处或换浏览器时用 EDGE_PATH 覆盖。
+const EDGE = process.env.EDGE_PATH || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+const [url, out, evalJs, waitMs, clipSel] = process.argv.slice(2);
 const port = 9600 + Math.floor(Math.random() * 200);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "avshot-"));
 
@@ -100,7 +101,28 @@ if (evalJs) {
   await sleep(600);
 }
 
-const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+// clipSel 给了就只截那个元素（带 12px 内边距），用来做 README 里的特写。
+let clip;
+if (clipSel) {
+  // "#a||#b" 表示从 a 的顶边到 b 的底边，用来截「连续几行」。
+  const [from, to] = clipSel.split("||");
+  const box = await send("Runtime.evaluate", {
+    expression: `(() => {
+      const a = document.querySelector(${JSON.stringify(from)});
+      const b = ${to ? `document.querySelector(${JSON.stringify(to)})` : "a"};
+      if (!a || !b) return null;
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      return { x: Math.min(ra.x, rb.x), y: ra.y, width: Math.max(ra.right, rb.right) - Math.min(ra.x, rb.x), height: rb.bottom - ra.y };
+    })()`,
+    returnByValue: true,
+  });
+  const r = box.result && box.result.value;
+  if (r) {
+    clip = { x: Math.max(0, r.x - 12), y: Math.max(0, r.y - 12), width: r.width + 24, height: r.height + 24, scale: 1 };
+  }
+}
+
+const shot = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: false, ...(clip ? { clip } : {}) });
 fs.writeFileSync(out, Buffer.from(shot.data, "base64"));
 console.log("saved", out);
 
