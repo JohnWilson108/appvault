@@ -1677,11 +1677,13 @@ function renderLook() {
 
 $("#set-accent").innerHTML = ACCENTS.map(
   (a) =>
-    `<button class="swatch" data-a="${a}" data-t-aria="accent.${a}" role="radio" aria-checked="false" title=""></button>`
+    `<button class="swatch" data-a="${a}" data-t-aria="accent.${a}" data-t-title="accent.${a}" role="radio" aria-checked="false"></button>`
 ).join("");
+/* 插入发生在 applyStatic 之后，先手工填一次；之后切语言由 applyStatic 接管。 */
 $$("#set-accent .swatch").forEach((b) => {
-  b.setAttribute("title", t("accent." + b.dataset.a));
-  b.setAttribute("aria-label", t("accent." + b.dataset.a));
+  const label = t("accent." + b.dataset.a);
+  b.setAttribute("title", label);
+  b.setAttribute("aria-label", label);
 });
 
 $("#set-accent").addEventListener("click", (e) => {
