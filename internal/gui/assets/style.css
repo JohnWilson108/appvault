@@ -3,16 +3,7 @@
    明暗两套；组件一律用 surface-container 的层级差而不是投影。 */
 
 :root {
-  /* 主色 */
-  --primary: #6750a4;
-  --on-primary: #ffffff;
-  --primary-container: #eaddff;
-  --on-primary-container: #21005d;
-  --secondary-container: #e8def8;
-  --on-secondary-container: #1d192b;
-  --tertiary: #7d5260;
-  --tertiary-container: #ffd8e4;
-  --on-tertiary-container: #31111d;
+  /* 主色一族由下面的「配色方案」给，这里只放不随配色变的部分。 */
 
   /* 表面 */
   --surface: #fef7ff;
@@ -59,16 +50,7 @@
 }
 
 html[data-theme="dark"] {
-  --primary: #d0bcff;
-  --on-primary: #381e72;
-  --primary-container: #4f378b;
-  --on-primary-container: #eaddff;
-  --secondary-container: #4a4458;
-  --on-secondary-container: #e8def8;
-  --tertiary: #efb8c8;
-  --tertiary-container: #633b48;
-  --on-tertiary-container: #ffd8e4;
-
+  color-scheme: dark;
   --surface: #141218;
   --surface-dim: #141218;
   --s-lowest: #0f0d13;
@@ -94,6 +76,195 @@ html[data-theme="dark"] {
   --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
   --shadow-2: 0 2px 8px 2px rgba(0, 0, 0, .4);
   --shadow-3: 0 8px 24px 4px rgba(0, 0, 0, .5);
+}
+
+/* ── 配色方案 ──────────────────────────────────────────────────────────────
+   每一套按 Material 3 的色角色取色：primary 用 tone 40、container 用 tone 90、
+   on-container 用 tone 10，暗色翻到 80 / 30 / 90。七套色板各自过了 WCAG
+   对比度（正文 ≥4.5，容器内文字 ≥7），色值由 .tools/palette.py 生成。
+   选择器同时挂在 html[data-accent] 和设置页的配色圆点上，色值只写一份；
+   默认的 violet 就是 Pixel 的 baseline 紫，页面没数据属性时也成立。 */
+
+:root,
+.swatch[data-a="violet"] {
+  --primary: #6750a4;
+  --on-primary: #ffffff;
+  --primary-container: #eaddff;
+  --on-primary-container: #21005d;
+  --secondary-container: #e8def8;
+  --on-secondary-container: #1d192b;
+  --tertiary: #7d5260;
+  --tertiary-container: #ffd8e4;
+  --on-tertiary-container: #31111d;
+}
+
+html[data-theme="dark"],
+html[data-theme="dark"] .swatch[data-a="violet"] {
+  --primary: #d0bcff;
+  --on-primary: #381e72;
+  --primary-container: #4f378b;
+  --on-primary-container: #eaddff;
+  --secondary-container: #4a4458;
+  --on-secondary-container: #e8def8;
+  --tertiary: #efb8c8;
+  --tertiary-container: #633b48;
+  --on-tertiary-container: #ffd8e4;
+}
+
+html[data-accent="blue"],
+.swatch[data-a="blue"] {
+  --primary: #1e5aba;
+  --on-primary: #ffffff;
+  --primary-container: #d7e4f7;
+  --on-primary-container: #091b37;
+  --secondary-container: #dde3ed;
+  --on-secondary-container: #131c29;
+  --tertiary: #6d3cd5;
+  --tertiary-container: #e7dff6;
+  --on-tertiary-container: #201241;
+}
+
+html[data-theme="dark"][data-accent="blue"],
+html[data-theme="dark"] .swatch[data-a="blue"] {
+  --primary: #b2c8eb;
+  --on-primary: #173058;
+  --primary-container: #2c4772;
+  --on-primary-container: #dce3f0;
+  --secondary-container: #3e4856;
+  --on-secondary-container: #dee3ea;
+  --tertiary: #cdbfec;
+  --tertiary-container: #503983;
+  --on-tertiary-container: #e5e0ef;
+}
+
+html[data-accent="teal"],
+.swatch[data-a="teal"] {
+  --primary: #12696c;
+  --on-primary: #ffffff;
+  --primary-container: #aeeef0;
+  --on-primary-container: #051f20;
+  --secondary-container: #d1e6e7;
+  --on-secondary-container: #0e1e1f;
+  --tertiary: #2b55ca;
+  --tertiary-container: #dce3f6;
+  --on-tertiary-container: #0f1a38;
+}
+
+html[data-theme="dark"][data-accent="teal"],
+html[data-theme="dark"] .swatch[data-a="teal"] {
+  --primary: #71d6da;
+  --on-primary: #0e3537;
+  --primary-container: #1e4d4f;
+  --on-primary-container: #cce8e9;
+  --secondary-container: #374b4b;
+  --on-secondary-container: #d7e5e6;
+  --tertiary: #bac6ea;
+  --tertiary-container: #334576;
+  --on-tertiary-container: #dee2ee;
+}
+
+html[data-accent="green"],
+.swatch[data-a="green"] {
+  --primary: #3b6a1e;
+  --on-primary: #ffffff;
+  --primary-container: #cfebbc;
+  --on-primary-container: #111f09;
+  --secondary-container: #dbe5d4;
+  --on-secondary-container: #161e11;
+  --tertiary: #236c3a;
+  --tertiary-container: #c9ead3;
+  --on-tertiary-container: #0c1f12;
+}
+
+html[data-theme="dark"][data-accent="green"],
+html[data-theme="dark"] .swatch[data-a="green"] {
+  --primary: #a6d389;
+  --on-primary: #213514;
+  --primary-container: #354d25;
+  --on-primary-container: #d9e6d1;
+  --secondary-container: #404a39;
+  --on-secondary-container: #dee5da;
+  --tertiary: #97d4aa;
+  --tertiary-container: #294f35;
+  --on-tertiary-container: #d6e7db;
+}
+
+html[data-accent="rose"],
+.swatch[data-a="rose"] {
+  --primary: #a8315e;
+  --on-primary: #ffffff;
+  --primary-container: #f4dde5;
+  --on-primary-container: #320f1c;
+  --secondary-container: #ecdfe4;
+  --on-secondary-container: #27161d;
+  --tertiary: #8d4e30;
+  --tertiary-container: #f0e0d8;
+  --on-tertiary-container: #281710;
+}
+
+html[data-theme="dark"][data-accent="rose"],
+html[data-theme="dark"] .swatch[data-a="rose"] {
+  --primary: #e5bbcb;
+  --on-primary: #521f32;
+  --primary-container: #6c354a;
+  --on-primary-container: #eedee4;
+  --secondary-container: #544248;
+  --on-secondary-container: #e9e0e4;
+  --tertiary: #dfc1b2;
+  --tertiary-container: #5e4032;
+  --on-tertiary-container: #eae1dc;
+}
+
+html[data-accent="amber"],
+.swatch[data-a="amber"] {
+  --primary: #815615;
+  --on-primary: #ffffff;
+  --primary-container: #f4e0c2;
+  --on-primary-container: #261906;
+  --secondary-container: #eae1d5;
+  --on-secondary-container: #221a10;
+  --tertiary: #4f6716;
+  --tertiary-container: #d8e9af;
+  --on-tertiary-container: #171d08;
+}
+
+html[data-theme="dark"][data-accent="amber"],
+html[data-theme="dark"] .swatch[data-a="amber"] {
+  --primary: #e3c291;
+  --on-primary: #402d10;
+  --primary-container: #594222;
+  --on-primary-container: #ece1d2;
+  --secondary-container: #4e4639;
+  --on-secondary-container: #e7e1da;
+  --tertiary: #b3d268;
+  --tertiary-container: #3f4c21;
+  --on-tertiary-container: #dee6cd;
+}
+
+html[data-accent="graphite"],
+.swatch[data-a="graphite"] {
+  --primary: #5f5d64;
+  --on-primary: #ffffff;
+  --primary-container: #e2e2e4;
+  --on-primary-container: #1c1b1d;
+  --secondary-container: #e3e2e3;
+  --on-secondary-container: #1c1c1c;
+  --tertiary: #625c62;
+  --tertiary-container: #e3e2e3;
+  --on-tertiary-container: #1d1b1d;
+}
+
+html[data-theme="dark"][data-accent="graphite"],
+html[data-theme="dark"] .swatch[data-a="graphite"] {
+  --primary: #c7c6c9;
+  --on-primary: #313033;
+  --primary-container: #47464a;
+  --on-primary-container: #e3e2e3;
+  --secondary-container: #474648;
+  --on-secondary-container: #e3e3e3;
+  --tertiary: #c8c5c8;
+  --tertiary-container: #484648;
+  --on-tertiary-container: #e3e2e3;
 }
 
 * { box-sizing: border-box; }
@@ -567,6 +738,37 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 .seg button.on + button::before, .seg button.on::before { opacity: 0; }
 .seg.small { height: 32px; }
 .seg.small button { font-size: 12px; padding: 0 12px; }
+
+/* 配色圆点：颜色由上面「配色方案」里的 .swatch[data-a=…] 给 */
+.swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+.swatch {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--primary);
+  cursor: pointer;
+  position: relative;
+  transition: box-shadow .16s ease, transform .16s ease;
+}
+.swatch::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 2px solid transparent;
+  transition: border-color .16s ease;
+}
+.swatch:hover { transform: scale(1.06); }
+.swatch:hover::after { border-color: color-mix(in srgb, var(--on-surface) 24%, transparent); }
+.swatch.on::after { border-color: var(--on-surface); }
 
 /* 来源滤片（filter chip） */
 .srcbar {
@@ -1203,3 +1405,8 @@ a.ln:hover { text-decoration: underline; }
 }
 .toast.ok { background: var(--secondary-container); color: var(--on-secondary-container); }
 .toast.err { background: var(--error-soft); color: var(--on-error-soft); }
+
+/* 顶栏的明暗按钮：浅色显示月亮（点了变深），深色显示太阳 */
+#theme .ic-sun { display: none; }
+html[data-theme="dark"] #theme .ic-moon { display: none; }
+html[data-theme="dark"] #theme .ic-sun { display: inline; }

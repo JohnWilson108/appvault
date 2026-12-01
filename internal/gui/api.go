@@ -337,6 +337,8 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		ScanRoots  []string `json:"scan_roots"`
 		AutoRedact *bool    `json:"auto_redact"`
 		Lang       *string  `json:"lang"`
+		Theme      *string  `json:"theme"`
+		Accent     *string  `json:"accent"`
 		AI         *struct {
 			Provider string `json:"provider"`
 			BaseURL  string `json:"base_url"`
@@ -373,6 +375,18 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		switch v := strings.ToLower(strings.TrimSpace(*req.Lang)); v {
 		case "auto", "zh", "en":
 			cur.Lang = v
+		}
+	}
+	if req.Theme != nil {
+		switch v := strings.ToLower(strings.TrimSpace(*req.Theme)); v {
+		case "auto", "light", "dark":
+			cur.Theme = v
+		}
+	}
+	if req.Accent != nil {
+		switch v := strings.ToLower(strings.TrimSpace(*req.Accent)); v {
+		case "violet", "blue", "teal", "green", "rose", "amber", "graphite":
+			cur.Accent = v
 		}
 	}
 	if req.AI != nil {

@@ -37,6 +37,12 @@ type Settings struct {
 	// Lang is the interface language: "auto" follows the system, "zh" and
 	// "en" pin it. Empty is treated as auto.
 	Lang string `json:"lang,omitempty"`
+	// Theme is the display mode: "auto" follows the system, "light" and
+	// "dark" pin it. Empty is treated as auto.
+	Theme string `json:"theme,omitempty"`
+	// Accent is the Material 3 colour scheme: violet (default), blue, teal,
+	// green, rose, amber, graphite.
+	Accent string `json:"accent,omitempty"`
 	// AI configures the optional audit assistant.
 	AI AISettings `json:"ai"`
 }

@@ -297,6 +297,7 @@ function renderSettings() {
   const pref = (S.settings && S.settings.lang) || localStorage.getItem("appvault-lang") || "auto";
   $$("#set-lang button").forEach((b) => b.classList.toggle("on", b.dataset.lang === pref));
   $("#lang-code").textContent = LANG === "zh" ? "中" : "EN";
+  renderLook();
 }
 
 /* ───────── 右键菜单 ───────── */
@@ -1621,15 +1622,104 @@ $("#btn-verify-latest").addEventListener("click", async () => {
   }
 });
 
-/* 主题 */
-const savedTheme = localStorage.getItem("appvault-theme");
-const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-document.documentElement.dataset.theme = savedTheme || (prefersDark ? "dark" : "light");
-$("#theme").addEventListener("click", () => {
-  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  localStorage.setItem("appvault-theme", next);
+/* 外观：显示模式（跟随系统 / 浅色 / 深色）+ 配色方案。
+   模式存偏好值，页面上只放解析后的 light/dark；配色直接落 data-accent。
+   两样都写进 settings.json，换机器也记得；localStorage 只做首屏防闪。 */
+const THEME_MODES = ["auto", "light", "dark"];
+const ACCENTS = ["violet", "blue", "teal", "green", "rose", "amber", "graphite"];
+const LOOK = { mode: "auto", accent: "violet" };
+
+function systemDark() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+function applyLook() {
+  const dark = LOOK.mode === "dark" || (LOOK.mode === "auto" && systemDark());
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.documentElement.dataset.accent = ACCENTS.includes(LOOK.accent) ? LOOK.accent : "violet";
+  $("#theme").setAttribute("aria-pressed", String(dark));
+}
+
+function setThemeMode(mode) {
+  LOOK.mode = THEME_MODES.includes(mode) ? mode : "auto";
+  applyLook();
+  renderLook();
+}
+
+function setAccent(accent) {
+  LOOK.accent = ACCENTS.includes(accent) ? accent : "violet";
+  applyLook();
+  renderLook();
+}
+
+function persistLook() {
+  const theme = LOOK.mode;
+  const accent = LOOK.accent;
+  localStorage.setItem("appvault-theme", theme);
+  localStorage.setItem("appvault-accent", accent);
+  S.settings = Object.assign({}, S.settings, { theme, accent });
+  api("/api/settings", { theme, accent }).catch(() => {});
+}
+
+/* 设置页里那三颗状态灯 */
+function renderLook() {
+  $$("#set-theme button").forEach((b) => b.classList.toggle("on", b.dataset.mode === LOOK.mode));
+  $$("#set-accent .swatch").forEach((b) => {
+    const on = b.dataset.a === LOOK.accent;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+  $("#accent-name").textContent = t("accent." + LOOK.accent);
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("#theme-note").textContent =
+    LOOK.mode === "auto" ? t("theme.followSystem", { mode: t(dark ? "theme.dark" : "theme.light") }) : t("theme.pinned");
+}
+
+$("#set-accent").innerHTML = ACCENTS.map(
+  (a) =>
+    `<button class="swatch" data-a="${a}" data-t-aria="accent.${a}" role="radio" aria-checked="false" title=""></button>`
+).join("");
+$$("#set-accent .swatch").forEach((b) => {
+  b.setAttribute("title", t("accent." + b.dataset.a));
+  b.setAttribute("aria-label", t("accent." + b.dataset.a));
 });
+
+$("#set-accent").addEventListener("click", (e) => {
+  const b = e.target.closest(".swatch");
+  if (!b) return;
+  setAccent(b.dataset.a);
+  persistLook();
+});
+
+$("#set-theme").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  setThemeMode(b.dataset.mode);
+  persistLook();
+});
+
+/* 顶栏的月亮/太阳是快捷开关：点一下就在明暗之间翻，并把模式钉住。 */
+$("#theme").addEventListener("click", () => {
+  setThemeMode(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  persistLook();
+});
+
+/* 跟随系统时要能跟着系统变（Windows 的日落切换）。 */
+if (window.matchMedia) {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const onScheme = () => {
+    if (LOOK.mode !== "auto") return;
+    applyLook();
+    renderLook();
+  };
+  if (mq.addEventListener) mq.addEventListener("change", onScheme);
+  else if (mq.addListener) mq.addListener(onScheme);
+}
+
+/* 首屏先按 localStorage 上色，避免白闪；settings.json 到了再校正。 */
+LOOK.mode = localStorage.getItem("appvault-theme") || "auto";
+LOOK.accent = localStorage.getItem("appvault-accent") || "violet";
+applyLook();
 
 /* 语言：切完立刻重画，不重载页面；偏好写回 settings.json，换机器也记得。 */
 function persistLang(pref) {
@@ -1678,6 +1768,8 @@ load()
     S.settings = st.settings;
     // settings.json 里的选择优先，localStorage 只是首屏防闪烁。
     setLang((st.settings && st.settings.lang) || localStorage.getItem("appvault-lang") || "auto");
+    setThemeMode((st.settings && st.settings.theme) || LOOK.mode);
+    setAccent((st.settings && st.settings.accent) || LOOK.accent);
     renderSettings();
   })
   .catch((err) => toast(err.message, "err"));

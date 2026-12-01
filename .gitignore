@@ -19,3 +19,6 @@ desktop.ini
 
 # build leftovers
 *~
+
+# preview screenshots
+.shots/

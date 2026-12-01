@@ -29,8 +29,9 @@ It does not install software, uninstall software, or sync anything to a server.
 - **Chinese and English UI**: pick System / 简体中文 / English in Settings and the whole
   window switches instantly. The choice is stored in `settings.json`; a profile can carry
   `name_en` to show a different name in English.
-- **Material 3 look**: the Pixel palette and shapes — navigation rail, floating bottom
-  bar, large rounded cards, separate light and dark schemes.
+- **Material 3 look, seven colour schemes**: the Pixel palette and shapes — navigation rail,
+  floating bottom bar, large rounded cards, in light and dark. Schemes are Violet, Mist blue,
+  Teal, Moss, Rose, Amber and Graphite; every one is checked for WCAG contrast.
 - **Snapshots you can read**: file tree, syntax highlighting, in-place editing, sha256
   verification, per-file diff against the current machine.
 - **Dry run by default**: `restore` prints what it would change, `--apply` writes, and
@@ -90,7 +91,7 @@ random port and rejects cross-origin requests.
 | **Apps** | What this machine has: filter by source, search by name or path, hide system components, add a profile and pack it in one click |
 | **Backup** | Pick apps, watch progress, write a snapshot; "Add manually" adopts any folder or file; every app has an editable rule |
 | **History** | Per snapshot: files, diff, verify, restore. The file tree opens the actual text |
-| **Settings** | Vault and export locations, extra scan roots, interface language, AI audit endpoint, MCP registration, desktop shortcut |
+| **Settings** | Vault and export locations, extra scan roots, interface language, display mode and colour scheme, AI audit endpoint, MCP registration, desktop shortcut |
 
 Right-clicking an app — in either the app grid or the scan results — lists the directories
 that profile reads. The menu opens them in Explorer or copies the paths, which is the
@@ -101,6 +102,12 @@ quickest way to answer "where does this program actually keep its settings".
 The `中 / EN` button in the top bar flips the language, and Settings offers "System" as
 well. Nothing reloads: the inventory, snapshot list and context menus all follow, and the
 preference is written to `lang` in `settings.json`.
+
+Two rows below it: **Appearance** (System / Light / Dark) and **Colour scheme** (seven dots).
+The moon/sun button in the top bar is a shortcut for the former, and picking "System" makes
+the window follow Windows' day/night switch. Both choices are stored as `theme` and `accent`
+in `settings.json`. A scheme never touches the semantic colours — error, success and warning
+keep their meaning.
 
 ```console
 $ appvault --vault D:\my-vault --size 1200,820   # window (default)
@@ -327,6 +334,13 @@ profiles/               built-in profiles, embedded into the binary
 The UI is three files plus one dictionary: `assets/index.html` for structure, `style.css`
 for the Material 3 palette and components, `app.js` for rendering, and `i18n.js` for the
 two languages. A new string needs both; a missing English one falls back to Chinese.
+
+Adding a colour scheme is a `style.css` change: copy an existing block and give it its own
+`primary / on-primary / primary-container / on-primary-container / secondary-container /
+on-secondary-container / tertiary*` in light and dark, then add the name to `ACCENTS` in
+`app.js` and `accent.*` in `i18n.js`. `.tools/palette.py` derives the values from a seed
+colour using the M3 tone steps (40 / 90 / 10) and checks the WCAG ratio of every
+foreground/background pair it produces.
 
 The window has no system chrome, so the taskbar entry and shortcut use the icon compiled
 into `rsrc_windows_*.syso`. To change that icon:
