@@ -99,7 +99,7 @@
       <div class="hero-left">
         <div class="eyebrow">这台机器上装了什么</div>
         <div class="hero-value" id="disc-count">还没扫描</div>
-        <div class="hero-sub" id="disc-sub">注册表、winget、scoop、choco、npm、pip、cargo 一起看，顺带找出配置在哪</div>
+        <div class="hero-sub" id="disc-sub">注册表、应用商店、winget、scoop、choco、npm、pip、cargo 一起看，顺带找出配置在哪</div>
       </div>
       <div class="hero-right">
         <button class="btn ghost" id="btn-scan">重新扫描</button>
@@ -128,9 +128,11 @@
     <div class="disc-list" id="disc-list"></div>
 
     <p class="foot-note">
-      来源取自注册表 Uninstall 键，以及 scoop、Chocolatey、npm、pip、Cargo、.NET Tool 在磁盘上的安装记录，
-      winget 则调用 <code>winget list</code>。配置目录来自 <code>%APPDATA%</code>、<code>%LOCALAPPDATA%</code>、
-      Program Files 和开始菜单。添加之后生成的就是一份普通 profile，路径和排除规则随时可改。
+      来源取自注册表 Uninstall 键、MSIX 包的 <code>AppxManifest.xml</code>，以及 scoop、Chocolatey、npm、pip、
+      Cargo、.NET Tool 在磁盘上的安装记录，winget 则调用 <code>winget list</code>。配置目录来自
+      <code>%APPDATA%</code>、<code>%LOCALAPPDATA%</code>、<code>%LOCALAPPDATA%\Packages</code>、
+      Program Files 和开始菜单。在任意一行上点右键可以看配置到底放在哪。添加之后生成的就是一份普通 profile，
+      路径和排除规则随时可改。
     </p>
   </section>
 

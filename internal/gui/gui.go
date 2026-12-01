@@ -216,6 +216,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("/api/restore", s.handleRestore)
 	mux.HandleFunc("/api/verify", s.handleVerify)
 	mux.HandleFunc("/api/reveal", s.handleReveal)
+	mux.HandleFunc("/api/paths", s.handlePaths)
 	mux.HandleFunc("/api/discover", s.handleDiscover)
 	mux.HandleFunc("/api/profile", s.handleProfile)
 	mux.HandleFunc("/api/profile/add", s.handleAddProfile)
@@ -444,9 +445,23 @@ func (s *server) handleReveal(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Target string `json:"target"`
 		ID     string `json:"id"`
+		Path   string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, 400, map[string]string{"error": "bad request: " + err.Error()})
+		return
+	}
+	if req.Target == "path" {
+		p := settings.ExpandUser(strings.TrimSpace(req.Path))
+		if p == "" {
+			writeJSON(w, 400, map[string]string{"error": "没有给路径"})
+			return
+		}
+		if err := revealPath(p); err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
 		return
 	}
 	path := s.root()
@@ -462,6 +477,24 @@ func (s *server) handleReveal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// revealPath shows a path in Explorer: a directory is opened, a file is
+// selected inside its parent. Selecting rather than launching matters — the
+// front end hands over configuration files, and some of them live next to
+// executables.
+func revealPath(path string) error {
+	fi, err := os.Stat(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("这个路径已经不在了：%s", path)
+		}
+		return err
+	}
+	if fi.IsDir() || runtime.GOOS != "windows" {
+		return openPath(path)
+	}
+	return exec.Command("explorer.exe", "/select,"+path).Start()
 }
 
 func openPath(path string) error {

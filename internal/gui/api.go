@@ -15,7 +15,9 @@ import (
 	"github.com/JohnWilson108/appvault/internal/ai"
 	"github.com/JohnWilson108/appvault/internal/core"
 	"github.com/JohnWilson108/appvault/internal/discover"
+	"github.com/JohnWilson108/appvault/internal/reg"
 	"github.com/JohnWilson108/appvault/internal/settings"
+	"github.com/JohnWilson108/appvault/internal/vars"
 	"github.com/JohnWilson108/appvault/internal/vault"
 )
 
@@ -215,6 +217,61 @@ func (s *server) handlePush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{"dest": dest})
+}
+
+// ── where an application keeps its settings ──────────────────────────────
+
+// pathInfo is one place a profile reads from, resolved for this machine.
+type pathInfo struct {
+	Label    string `json:"label,omitempty"`
+	Template string `json:"template"` // as written in the profile, %APPDATA%\…
+	Path     string `json:"path"`     // expanded
+	Kind     string `json:"kind"`     // dir | file
+	Exists   bool   `json:"exists"`
+}
+
+// handlePaths answers "where does this application keep its settings". The
+// profile text already says so, but a path with %APPDATA% in it is not
+// something the user can paste into Explorer, and a profile may read five
+// directories at once.
+func (s *server) handlePaths(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	svc, err := s.svc()
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	m, ok := svc.Find(id)
+	if !ok {
+		writeJSON(w, 404, map[string]string{"error": "没有这个 profile：" + id})
+		return
+	}
+
+	paths := make([]pathInfo, 0, len(m.Sources.Files))
+	for _, f := range m.Sources.Files {
+		expanded := vars.Expand(f.From)
+		info := pathInfo{Label: f.Label, Template: f.From, Path: expanded, Kind: "dir"}
+		if fi, err := os.Stat(expanded); err == nil {
+			info.Exists = true
+			if !fi.IsDir() {
+				info.Kind = "file"
+			}
+		}
+		paths = append(paths, info)
+	}
+
+	keys := make([]string, 0, len(m.Sources.Registry))
+	for _, k := range m.Sources.Registry {
+		keys = append(keys, reg.NormalizeKey(k.Key))
+	}
+
+	writeJSON(w, 200, map[string]any{
+		"id":       m.ID,
+		"name":     m.Name,
+		"origin":   m.Origin,
+		"paths":    paths,
+		"registry": keys,
+	})
 }
 
 // ── export ───────────────────────────────────────────────────────────────

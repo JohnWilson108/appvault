@@ -1055,3 +1055,55 @@ kbd {
 .code-lines .cl.hl::before { color: var(--accent); opacity: 1; }
 a.ln { color: var(--accent); text-decoration: none; border-bottom: 1px dotted var(--accent); }
 .ai-card .hint { margin: 12px 0 0; }
+
+/* ───────── 右键菜单（配置位置） ───────── */
+
+.ctxmenu {
+  position: fixed;
+  z-index: 90;
+  min-width: 232px;
+  max-width: 420px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  animation: ctx-in .1s ease-out;
+}
+@keyframes ctx-in { from { opacity: 0; transform: translateY(-3px); } }
+.ctx-title {
+  padding: 6px 10px 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-it {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.ctx-it:hover:not(:disabled) { background: var(--accent-soft); }
+.ctx-it:disabled { cursor: default; opacity: .45; }
+.ctx-hint {
+  font-family: "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--faint);
+  /* 完整路径比截断更有用：允许折行，宁可菜单高一点。 */
+  word-break: break-all;
+}
+.ctx-sep { height: 1px; margin: 5px 8px; background: var(--border); }

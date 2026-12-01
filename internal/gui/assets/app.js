@@ -213,7 +213,7 @@ function renderApps() {
       const redacted = a.redacted ? `<span class="chip warn">密钥脱敏</span>` : "";
       const origin = a.origin === "builtin" ? "" : `<span class="chip">自定义</span>`;
 
-      return `<label class="app ${on ? "on" : ""} ${usable ? "" : "off"}" data-id="${esc(a.id)}">
+      return `<label class="app ${on ? "on" : ""} ${usable ? "" : "off"}" data-id="${esc(a.id)}" title="右键查看配置位置">
         <span class="box"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg></span>
         <div class="app-body">
           <div class="app-name">${esc(a.name)} ${badge} ${redacted} ${origin}</div>
@@ -279,6 +279,170 @@ function renderSettings() {
   $("#set-roots").textContent = roots.length ? roots.join("  ") : "默认的 APPDATA / Program Files";
 }
 
+/* ───────── 右键菜单 ───────── */
+
+/* 一个应用会同时从好几个目录读配置，右键就是为这件事准备的：
+   菜单里每一项都是一个真实路径，点开资源管理器或复制走。 */
+const CTX = { el: null };
+
+function closeCtx() {
+  if (CTX.el) {
+    CTX.el.remove();
+    CTX.el = null;
+  }
+}
+
+function menuAt(x, y, items, title) {
+  closeCtx();
+  const valid = items.filter(Boolean);
+  if (!valid.length) return;
+  const el = document.createElement("div");
+  el.className = "ctxmenu";
+  el.innerHTML =
+    (title ? `<div class="ctx-title">${esc(title)}</div>` : "") +
+    valid
+      .map((it, i) =>
+        it === "-"
+          ? `<div class="ctx-sep"></div>`
+          : `<button class="ctx-it" data-i="${i}" ${it.disabled ? "disabled" : ""}>
+               <span class="ctx-label">${esc(it.label)}</span>
+               ${it.hint ? `<span class="ctx-hint">${esc(it.hint)}</span>` : ""}
+             </button>`
+      )
+      .join("");
+  document.body.appendChild(el);
+  // 贴着右/下边缘时翻转，避免菜单跑出窗口。
+  const box = el.getBoundingClientRect();
+  el.style.left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8)) + "px";
+  el.style.top = Math.max(8, Math.min(y, window.innerHeight - box.height - 8)) + "px";
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest(".ctx-it");
+    if (!b || b.disabled) return;
+    const item = valid[Number(b.dataset.i)];
+    closeCtx();
+    if (item && item.run) item.run();
+  });
+  CTX.el = el;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast("已复制", "ok");
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    ta.remove();
+    toast("已复制", "ok");
+  }
+}
+
+function revealPath(path) {
+  api("/api/reveal", { target: "path", path }).catch((err) => toast(err.message, "err"));
+}
+
+/* 应用卡片：路径来自 profile 本身，需要后端展开 %APPDATA% 之类的变量。 */
+async function appPathMenu(x, y, id, name) {
+  let data;
+  try {
+    data = await api("/api/paths?" + qs({ id }));
+  } catch (err) {
+    toast(err.message, "err");
+    return;
+  }
+  const paths = data.paths || [];
+  const keys = data.registry || [];
+  const items = [];
+  paths.slice(0, 6).forEach((p) => {
+    items.push({
+      label: !p.exists ? "（路径不在这台机器上）" : p.kind === "file" ? "在资源管理器里定位文件" : "打开配置目录",
+      hint: p.template,
+      disabled: !p.exists,
+      run: () => revealPath(p.path),
+    });
+  });
+  if (paths.length > 6) items.push({ label: `…还有 ${paths.length - 6} 个目录`, disabled: true });
+  if (keys.length) {
+    items.push("-");
+    keys.slice(0, 4).forEach((k) =>
+      items.push({ label: "复制注册表路径", hint: k, run: () => copyText(k) })
+    );
+  }
+  if (!paths.length && !keys.length) items.push({ label: "这个应用没有配置来源", disabled: true });
+  items.push("-");
+  items.push({
+    label: "复制全部路径",
+    disabled: paths.length === 0,
+    run: () => copyText(paths.map((p) => p.path).join("\r\n")),
+  });
+  items.push({ label: "编辑采集规则", run: () => openProfile(data.id) });
+  menuAt(x, y, items, name || data.name);
+}
+
+/* 发现页卡片：路径是扫描当场读到的绝对路径，不用再问后端。 */
+function discoverPathMenu(x, y, s) {
+  const configs = s.configs || [];
+  const items = [];
+  configs.slice(0, 6).forEach((c) =>
+    items.push({ label: "打开配置目录", hint: c.template, run: () => revealPath(c.path) })
+  );
+  if (configs.length > 6) items.push({ label: `…还有 ${configs.length - 6} 个目录`, disabled: true });
+  if (!configs.length) items.push({ label: "没找到配置目录", disabled: true });
+  if ((s.install_dirs || []).length) {
+    items.push({
+      label: "打开安装目录",
+      hint: s.install_dirs[0],
+      run: () => revealPath(s.install_dirs[0]),
+    });
+  }
+  items.push("-");
+  items.push({
+    label: "复制全部路径",
+    disabled: configs.length === 0,
+    run: () => copyText(configs.map((c) => c.path).join("\r\n")),
+  });
+  if (configs.length && !s.covered_by) {
+    items.push({ label: "添加并备份", run: () => addSuggestion(s) });
+    items.push({ label: "查看将要写入的规则", run: () => openYAMLPreview(s) });
+  }
+  if (s.covered_by) {
+    items.push({ label: "查看已有 profile", run: () => openProfile(s.covered_by) });
+  } else if (!configs.length) {
+    items.push({
+      label: "手动指定配置目录",
+      run: () => {
+        showView("backup");
+        $("#btn-add-manual").click();
+      },
+    });
+  }
+  menuAt(x, y, items, s.name);
+}
+
+document.addEventListener("contextmenu", (e) => {
+  const appEl = e.target.closest("#app-grid .app");
+  if (appEl) {
+    e.preventDefault();
+    const a = S.apps.find((x) => x.id === appEl.dataset.id);
+    return appPathMenu(e.clientX, e.clientY, appEl.dataset.id, a && a.name);
+  }
+  const card = e.target.closest("#disc-list .dcard");
+  if (card && D) {
+    const s = (D.suggestions || []).find((x) => x.id === card.dataset.id);
+    if (!s) return;
+    e.preventDefault();
+    return discoverPathMenu(e.clientX, e.clientY, s);
+  }
+});
+document.addEventListener("mousedown", (e) => {
+  if (CTX.el && !e.target.closest(".ctxmenu")) closeCtx();
+});
+document.addEventListener("scroll", closeCtx, true);
+window.addEventListener("blur", closeCtx);
+
 /* ───────── 弹层 ───────── */
 
 function openSheet(html, wide) {
@@ -298,6 +462,7 @@ $("#overlay").addEventListener("click", (e) => {
   if (e.target.id === "overlay") closeSheet();
 });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeCtx();
   if (e.key === "Escape" && !$("#overlay").classList.contains("hidden") && !busy) closeSheet();
 });
 
@@ -577,7 +742,10 @@ function renderDiscover() {
   $("#disc-sub").textContent = all.length
     ? `扫描了 ${D.scanned} 个配置目录 · ${installed.length} 个已安装 · ${live.length} 个来源有响应`
     : "这台机器上没读到任何软件来源";
-  $("#disc-hint").textContent = shown.length === all.length ? "按配置密度排序" : `${shown.length} / ${all.length}`;
+  $("#disc-hint").textContent =
+    shown.length === all.length
+      ? `按配置密度排序 · 右键看配置位置`
+      : `${shown.length} / ${all.length} · 右键看配置位置`;
   $("#btn-add-all").disabled = backupable.length === 0;
 
   renderSourceBar();
@@ -634,7 +802,7 @@ function renderDiscover() {
            <button class="btn primary sm" data-add="1">添加并备份</button>`
         : `<button class="btn ghost sm" data-manual="1">手动指定目录</button>`;
 
-      return `<div class="dcard ${covered ? "done" : ""}" data-id="${esc(s.id)}">
+      return `<div class="dcard ${covered ? "done" : ""}" data-id="${esc(s.id)}" title="右键查看配置位置">
         <div class="dcard-main">
           <div class="dcard-title"><span class="name">${esc(s.name)}</span>${status}
             ${srcChips}<span class="app-id">${esc(s.id)}</span></div>
@@ -669,19 +837,27 @@ function renderDiscover() {
       return;
     }
     if (e.target.closest("[data-add]")) {
-      card.querySelector("[data-add]").disabled = true;
-      try {
-        await api("/api/profile/add", { yaml: s.yaml || suggestionYAML(s), force: false });
-        toast(`已添加 ${s.name}`, "ok");
-        await load();
-        await runPack([s.id], "扫描添加");
-        loadDiscover(true);
-      } catch (err) {
-        toast(err.message, "err");
-        card.querySelector("[data-add]").disabled = false;
-      }
+      const btn = card.querySelector("[data-add]");
+      btn.disabled = true;
+      const ok = await addSuggestion(s);
+      if (!ok) btn.disabled = false;
     }
   };
+}
+
+/* 添加一份扫描结果并立刻备份。列表按钮和右键菜单用的是同一条路径。 */
+async function addSuggestion(s) {
+  try {
+    await api("/api/profile/add", { yaml: s.yaml || suggestionYAML(s), force: false });
+    toast(`已添加 ${s.name}`, "ok");
+    await load();
+    await runPack([s.id], "扫描添加");
+    loadDiscover(true);
+    return true;
+  } catch (err) {
+    toast(err.message, "err");
+    return false;
+  }
 }
 
 /* 筛选控件是静态节点，绑定一次即可。 */
