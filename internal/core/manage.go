@@ -52,6 +52,12 @@ func (s *Service) Discover(extraRoots []string) (*discover.Result, error) {
 // walks thousands of folders, the other may call winget, and neither needs the
 // other's output.
 func (s *Service) scanWithSources(opts discover.Options) (*discover.Result, error) {
+	// The package list is cheap — it reads one registry branch — and the
+	// directory scan needs it up front: an MSIX application keeps its settings
+	// in a folder named after the package, not the program. The full source
+	// scan, which may call winget, keeps running in parallel.
+	opts.Packages = sources.StorePackages()
+
 	type scanOut struct {
 		res *discover.Result
 		err error

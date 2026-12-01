@@ -28,6 +28,11 @@ type Options struct {
 	Covered map[string]string
 	// MinScore filters weak candidates. Zero uses DefaultMinScore.
 	MinScore int
+	// Packages are installed MSIX packages. They need a hint: their settings
+	// live in %LOCALAPPDATA%\Packages\<family>, a folder whose name says
+	// nothing about the application, so the scan is told which folder belongs
+	// to which program instead of guessing from directory names.
+	Packages []sources.App
 }
 
 // DefaultMinScore keeps obviously useless directories out of the list.
@@ -153,10 +158,16 @@ func Scan(opts Options) (*Result, error) {
 	res := &Result{Roots: append(configRoots(), installRoots()...)}
 
 	// 1. Programs: a name, an install directory, maybe an executable.
-	installs := scanInstalls()
+	packages := make([]sources.App, 0, len(opts.Packages))
+	for _, p := range opts.Packages {
+		if p.DataDir != "" {
+			packages = append(packages, p)
+		}
+	}
+	installs := mergePackages(scanInstalls(), packages)
 	res.Installs = len(installs)
 
-	cands := scanConfigDirs()
+	cands := append(scanConfigDirs(), storeCandidates(packages)...)
 	res.Scanned = len(cands)
 
 	// 2. Attach each config directory to the best matching program, or stand
@@ -389,6 +400,60 @@ func findExes(dir string) []string {
 	}
 	collect(dir, 0)
 	return exes
+}
+
+// mergePackages folds installed MSIX packages into the program list. Without
+// the package's own name, a folder such as
+// "LocalState" under "…\Packages\SpotifyAB.SpotifyMusic_zpdnekdrzrea0" would
+// look like an unknown application; with it, the settings belong to Spotify.
+func mergePackages(installs []*install, packages []sources.App) []*install {
+	if len(packages) == 0 {
+		return installs
+	}
+	byKey := make(map[string]*install, len(installs))
+	for _, in := range installs {
+		byKey[in.Key] = in
+	}
+	for _, p := range packages {
+		key := normKey(p.Name)
+		if key == "" {
+			continue
+		}
+		in, ok := byKey[key]
+		if !ok {
+			in = &install{Key: key, Name: cleanName(p.Name), Publisher: p.Publisher}
+			byKey[key] = in
+			installs = append(installs, in)
+			continue
+		}
+		if in.Publisher == "" {
+			in.Publisher = p.Publisher
+		}
+	}
+	return installs
+}
+
+// storeCandidates reads the state folders of MSIX packages. Only LocalState
+// and RoamingState are considered: the sibling folders are caches, the install
+// root is read-only, and a package that keeps nothing of its own gets no
+// candidate at all.
+func storeCandidates(packages []sources.App) []Candidate {
+	var out []Candidate
+	for _, p := range packages {
+		for _, sub := range []string{"LocalState", "RoamingState"} {
+			path := filepath.Join(p.DataDir, sub)
+			if !sources.Exists(path) {
+				continue
+			}
+			c, ok := statDir(path, p.Name, p.DataDir)
+			if !ok {
+				continue
+			}
+			c.Name = p.Name
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // ── configuration directories ────────────────────────────────────────────
