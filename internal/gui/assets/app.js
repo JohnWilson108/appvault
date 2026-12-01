@@ -709,10 +709,15 @@ function renderSourceBar() {
     bar.innerHTML = "";
     return;
   }
+  // 悬停说明这个来源是怎么读出来的（winget 调命令，其余读磁盘）。
+  const noteOf = (id) => {
+    const m = (D.sources || []).find((x) => x.id === id);
+    return (m && m.note) || "只看这个来源";
+  };
   const chip = (id, label, count, on) =>
-    `<button class="src-chip ${on ? "on" : ""}" data-src="${esc(id)}">${esc(label)}${
-      count != null ? `<b>${count}</b>` : ""
-    }</button>`;
+    `<button class="src-chip ${on ? "on" : ""}" data-src="${esc(id)}" title="${esc(noteOf(id))}">${esc(
+      label
+    )}${count != null ? `<b>${count}</b>` : ""}</button>`;
   // 计数按当前「系统组件」开关算，否则 npm 会显示 5 但仍然只列出 3 条。
   const pool = D.suggestions.filter((s) => !DF.hideSystem || !s.system);
   const parts = [chip("", "全部来源", pool.length, !DF.source)];

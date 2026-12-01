@@ -5,7 +5,10 @@
 // The signal that matters most is not the program list but the configuration
 // directories themselves. An application can be installed anywhere, but its
 // settings almost always land in %APPDATA%, %LOCALAPPDATA% or next to the
-// executable, so that is where the scan starts.
+// executable, so that is where the scan starts. MSIX packages are the
+// exception: they own %LOCALAPPDATA%\Packages\<family>, a folder named after
+// the publisher id, so the scan is told which folder belongs to which program
+// instead of guessing.
 package discover
 
 import (
