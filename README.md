@@ -102,7 +102,8 @@ AppVault 的定位：**用 chezmoi 的思路（声明式 + Git + 模板）解决
 ## 特性
 
 - **内置 32 个常用应用规则** — Git、VS Code、Cursor、终端、Scoop/Conda/npm、7-Zip、VLC、Everything、WPS、PowerToys、浏览器书签等开箱即备；扫描后**装了且采得到的排最前**，装了没配置的其次，没装的垫底，每张卡都能看到要采多少文件
-- **自动发现** — 扫描装了什么程序、配置在哪，给出可添加的清单（缓存和索引会被排到后面），一键生成 profile
+- **应用清单是首页** — 打开就是这台机器装了什么：注册表 + winget + scoop + choco + npm + pip + Cargo + .NET Tool 八个来源合并，按来源筛选、按名字搜、系统组件可一键隐藏
+- **自动发现** — 扫描装了什么程序、配置在哪，给出可添加的清单（缓存和索引会被排到后面），一键生成 profile，并标出每个程序是哪个包管理器装的
 - **手动收编任意配置** — 软件自己导出的文件夹、单个 ini/json、甚至 U 盘里拷来的备份，指定路径即可纳入版本管理
 - **看得见、改得动** — 快照内文件树 + 语法高亮查看器 + 编辑器，改完存回快照或直接写回本机
 - **位置随你定** — 仓库目录、导出目录、额外扫描目录都可配置；`export` 可打包成 zip
@@ -190,8 +191,8 @@ snapshot 20261130-212508 · 2026-11-30 21:25 · 2 days ago
 
 | 页签 | 能做什么 |
 |---|---|
+| **应用**（首页） | 这台机器上装了什么：按来源筛选（注册表 / winget / scoop / choco / npm / pip / Cargo / .NET Tool）、按名称或路径搜索、只看可备份或只看找不到配置的；每张卡片直接「添加并备份」 |
 | **备份** | 勾选要备份的应用 → 看实时进度 → 生成快照；「+ 手动添加」收编任意配置目录；每个应用都有「规则」可直接改 YAML |
-| **发现** | 扫描本机，列出可添加的应用及其配置目录、体积、文件类型；单个添加或全部添加，加完立刻备份 |
 | **历史** | 每份快照可「文件 / 差异 / 校验 / 还原」；文件树点开就是原文，能编辑、能写回本机；还原前先给出 `新增 / 变更 / 一致 / 脱敏` 的数量和逐文件列表 |
 | **设置** | 仓库位置、导出位置、额外扫描目录、导出 zip、校验；AI 审计的接口与 Key；一键把 AppVault 写进其他客户端的 MCP 配置；创建桌面快捷方式 |
 
@@ -410,6 +411,34 @@ stdio 传输的 MCP 服务器（JSON-RPC 2.0，一行一条消息），注册到
 
 兜底还有一层：JSON / INI / YAML / TOML / XML / `.reg` 里键名像 `apiKey`、`token`、`password` 的值，入库前替换成 `***REDACTED***`，并且**脱敏文件默认不还原**，免得把掩码写回真实配置。规则自己写时，`secrets.patterns` 可以放宽到 `.*_authToken.*` 这类嵌套键名。
 
+## 应用清单：来源与筛选
+
+首页回答的是「这台机器上装了什么」。和卸载器不同，AppVault 关心来源不是为了卸载，而是**来源决定了配置会落在哪**：MSI 装的写在 `%APPDATA%` 和 `HKCU\Software`，scoop 的配置常常就在 `scoop\apps\<name>\current` 旁边，npm 全局包用 rc 文件，pip 包散在各自的项目里。
+
+| 来源 | 怎么读 | 读不到时 |
+|---|---|---|
+| 注册表 | 直接读 `Uninstall` 键（HKLM 64/32 位 + HKCU），跳过补丁、`ParentKeyName` 子项和 `SystemComponent` | 权限不足时显示「注册表不可读」 |
+| winget | 调一次 `winget list`，按列宽解析（中英文表头都认） | 没装就显示「没有安装 winget」 |
+| Scoop | `%USERPROFILE%\scoop\apps\<name>\current\manifest.json` | 路径不存在 |
+| Chocolatey | `%ProgramData%\chocolatey\lib\<pkg>\*.nuspec` | 路径不存在 |
+| npm | `%APPDATA%\npm\node_modules`（含 `@scope/pkg`）读 `package.json` | 路径不存在 |
+| pip | site-packages 下的 `*.dist-info`，覆盖 CPython 与 conda 布局 | 路径不存在 |
+| Cargo | `%USERPROFILE%\.cargo\.crates.toml` | 路径不存在 |
+| .NET Tool | `%USERPROFILE%\.dotnet\tools\.store\<id>\<ver>` | 路径不存在 |
+
+除 winget 外都不执行命令，只读磁盘上的既有记录——包管理器本身可能没在 `PATH` 里，而一个备份工具不该因为 `choco` 没配好就整页空掉。
+
+清单上能做四件事：
+
+- **按来源筛**：点 `Scoop 12` 这样的标签只看该来源，再点一次取消；计数是当前「隐藏系统组件」状态下的真实条数
+- **按状态筛**：全部 / 可备份（找到配置目录）/ 找不到配置（装了但没东西可采）
+- **搜索**：名称、包名、`package.json` 里的 id、配置目录模板都能匹配
+- **隐藏系统组件**：`npm`、`corepack`、`pip`、`setuptools` 这类自带的工具默认折叠，免得把真正装的东西淹掉
+
+名称匹配做了归一化：去掉 `64`/`x64`/`Portable` 后缀、厂商前缀（Microsoft/Google/…）、常见别名（`Visual Studio Code` → `vscode`），否则 Start Menu 里的 `Code`、注册表里的 `Microsoft Visual Studio Code`、winget 里的 `Microsoft.VisualStudioCode` 会变成三行。
+
+**借鉴与边界**：来源分类、按来源筛选、跳过补丁和系统组件这几条来自 [BCUninstaller](https://github.com/BCUninstaller/Bulk-Crap-Uninstaller)；多管理器合并成一个列表、按来源分组计数、把「已安装」和「可添加」分开的做法来自 [UniGetUI](https://github.com/marticliment/UniGetUI)。**不做的是安装、卸载、升级**——AppVault 只负责备份配置，把这三件事做成半个包管理器只会让人误以为它能管好软件。
+
 ## Profile 参考
 
 ```yaml
@@ -574,6 +603,7 @@ internal/core/           引擎：检测、采集、还原、校验、浏览/编
 internal/cli/            命令实现与终端输出
 internal/gui/            本机 HTTP 服务 + 内嵌网页（assets/）
 internal/discover/       扫描已装程序与配置目录，生成 profile
+internal/sources/        应用来源探测（注册表 / winget / scoop / choco / npm / pip / Cargo / .NET Tool）
 internal/settings/       保存的偏好（仓库 / 导出 / 扫描范围）
 internal/manifest/       profile schema、校验、glob 匹配
 internal/vars/           %VAR% 与 {placeholder} 展开

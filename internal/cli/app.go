@@ -25,11 +25,10 @@ func runApp(args []string) error {
 	vaultDir := fs.String("vault", "", "vault directory")
 	port := fs.Int("port", 0, "listen port (0 picks a free one)")
 	size := fs.String("size", "", "window size, e.g. 1280,900")
-	browser := fs.Bool("browser", false, "use the default browser instead of an app window")
-	if _, err := parse(fs, args, "browser"); err != nil {
+	if _, err := parse(fs, args); err != nil {
 		return err
 	}
-	return app.Run(app.Options{VaultDir: *vaultDir, Port: *port, WindowSize: *size, Browser: *browser})
+	return app.Run(app.Options{VaultDir: *vaultDir, Port: *port, WindowSize: *size})
 }
 
 func cmdShortcut(args []string) error {

@@ -51,23 +51,45 @@ func cmdScan(args []string) error {
 	}
 	res.Suggestions = suggestions
 
-	fmt.Printf("\n%s 扫描了 %d 个目录 · 找到 %d 个程序 · %d 个可备份的新应用\n\n",
+	fmt.Printf("\n%s 扫描了 %d 个目录 · 找到 %d 个程序 · %d 个可备份的新应用\n",
 		bold("AppVault"), res.Scanned, res.Installs, countNew(res))
-	fmt.Printf("  %s %s %s %s\n", dim(pad("ID", 18)), dim(pad("NAME", 24)), dim(pad("CONFIG", 8)), dim("DETAIL"))
+	var live []string
+	for _, m := range res.Sources {
+		if m.Count > 0 {
+			live = append(live, fmt.Sprintf("%s %d", m.Name, m.Count))
+		}
+	}
+	if len(live) > 0 {
+		fmt.Printf("  来源：%s\n", dim(strings.Join(live, " · ")))
+	}
+	fmt.Printf("\n  %s %s %s %s %s\n", dim(pad("ID", 18)), dim(pad("NAME", 24)),
+		dim(pad("SOURCE", 14)), dim(pad("CONFIG", 7)), dim("DETAIL"))
 	for _, s := range res.Suggestions {
 		state := green("new")
-		if s.CoveredBy != "" {
+		switch {
+		case s.CoveredBy != "":
 			state = dim("已有 profile:" + s.CoveredBy)
-		} else if s.Score < 25 {
+		case len(s.Configs) == 0:
+			state = dim("已安装，没找到配置")
+		case s.Score < 25:
 			state = yellow("weak")
 		}
-		detail := fmt.Sprintf("%s · %s", plural(s.Files, "file", "files"), vault.HumanSize(s.Size))
+		where := "—"
+		detail := "—"
+		if len(s.Configs) > 0 {
+			where = shorten(s.Configs[0].Template, 62)
+			detail = fmt.Sprintf("%s · %s", plural(s.Files, "file", "files"), vault.HumanSize(s.Size))
+		}
 		if len(s.Notes) > 0 {
 			detail += "  " + dim(s.Notes[0])
 		}
-		fmt.Printf("  %s %s %s %s\n  %s %s\n",
-			pad(s.ID, 18), pad(shorten(s.Name, 24), 24), pad(fmt.Sprint(len(s.Configs)), 8), state,
-			dim("  "+shorten(s.Configs[0].Template, 62)), dim(detail))
+		src := strings.Join(s.Sources, "+")
+		if src == "" {
+			src = "—"
+		}
+		fmt.Printf("  %s %s %s %s %s\n  %s\n",
+			pad(s.ID, 18), pad(shorten(s.Name, 24), 24), pad(shorten(src, 14), 14),
+			pad(fmt.Sprint(len(s.Configs)), 7), state, dim("  "+where+"  "+detail))
 	}
 
 	targets := map[string]bool{}

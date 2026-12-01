@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#3b4fe0">
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body class="no-dock">
 
 <header class="topbar">
   <div class="brand">
@@ -41,8 +41,8 @@
   </button>
 
   <nav class="tabs" id="tabs">
-    <button class="tab active" data-view="backup">备份</button>
-    <button class="tab" data-view="discover">发现</button>
+    <button class="tab active" data-view="discover">应用</button>
+    <button class="tab" data-view="backup">备份</button>
     <button class="tab" data-view="history">历史</button>
     <button class="tab" data-view="settings">设置</button>
   </nav>
@@ -57,7 +57,7 @@
 <main>
 
   <!-- ───────────── 备份 ───────────── -->
-  <section class="view active" id="view-backup">
+  <section class="view" id="view-backup">
 
     <div class="hero" id="hero">
       <div class="hero-left">
@@ -93,13 +93,13 @@
   </section>
 
   <!-- ───────────── 发现 ───────────── -->
-  <section class="view" id="view-discover">
+  <section class="view active" id="view-discover">
 
     <div class="hero">
       <div class="hero-left">
-        <div class="eyebrow">本机扫描</div>
+        <div class="eyebrow">这台机器上装了什么</div>
         <div class="hero-value" id="disc-count">还没扫描</div>
-        <div class="hero-sub" id="disc-sub">看看这台机器装了哪些软件，配置又放在哪里</div>
+        <div class="hero-sub" id="disc-sub">注册表、winget、scoop、choco、npm、pip、cargo 一起看，顺带找出配置在哪</div>
       </div>
       <div class="hero-right">
         <button class="btn ghost" id="btn-scan">重新扫描</button>
@@ -107,8 +107,18 @@
       </div>
     </div>
 
+    <div class="filterbar">
+      <input class="input" id="disc-q" type="search" placeholder="按名称、包名或路径筛选…" autocomplete="off">
+      <div class="seg" id="disc-status">
+        <button data-status="all" class="on">全部</button>
+        <button data-status="backup">可备份</button>
+        <button data-status="installed">找不到配置</button>
+      </div>
+    </div>
+    <div class="srcbar" id="disc-sources"></div>
+
     <div class="section-head">
-      <h2 id="disc-title">可添加的应用</h2>
+      <h2 id="disc-title">应用</h2>
       <div class="tools">
         <span class="muted" id="disc-hint"></span>
         <button class="link" id="btn-disc-refresh">刷新</button>
@@ -118,9 +128,9 @@
     <div class="disc-list" id="disc-list"></div>
 
     <p class="foot-note">
-      扫描会看 <code>%APPDATA%</code>、<code>%LOCALAPPDATA%</code>、Program Files 和开始菜单，
-      把配置目录和已安装的程序对上号，再按「配置密度」排序，缓存和索引会被排到后面。
-      添加之后生成的就是一份普通 profile，路径和排除规则都可以随时改。
+      来源取自注册表 Uninstall 键，以及 scoop、Chocolatey、npm、pip、Cargo、.NET Tool 在磁盘上的安装记录，
+      winget 则调用 <code>winget list</code>。配置目录来自 <code>%APPDATA%</code>、<code>%LOCALAPPDATA%</code>、
+      Program Files 和开始菜单。添加之后生成的就是一份普通 profile，路径和排除规则随时可改。
     </p>
   </section>
 

@@ -9,9 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -31,8 +29,6 @@ const (
 type Options struct {
 	VaultDir string
 	Port     int
-	// Browser opens the UI in the default browser instead of the app window.
-	Browser bool
 	// WindowSize overrides the default 1280x880, written as "width,height".
 	WindowSize string
 }
@@ -44,11 +40,7 @@ func Run(o Options) error {
 	// A second double-click raises the window that already exists instead of
 	// starting a rival server.
 	if url := liveInstance(); url != "" {
-		if o.Browser {
-			openDefaultBrowser(url)
-		} else {
-			focusWindow(windowTitle)
-		}
+		focusWindow(windowTitle)
 		return nil
 	}
 
@@ -60,17 +52,10 @@ func Run(o Options) error {
 	defer inst.Stop()
 	writeLock(inst.URL)
 
-	if o.Browser {
-		openDefaultBrowser(inst.URL)
-		waitForInterrupt()
-		return nil
-	}
-
 	// No fallback to a browser tab: opening the wrong kind of window and
 	// calling it done is worse than saying what is missing.
 	if err := runWindow(inst.URL, o.WindowSize); err != nil {
-		notifyError("AppVault 打不开窗口", err.Error()+
-			"\n\n如果只想在浏览器里用，加上参数：appvault --browser")
+		notifyError("AppVault 打不开窗口", err.Error())
 		return err
 	}
 	return nil
@@ -108,17 +93,6 @@ func dataDir() string {
 	dir := filepath.Join(base, "AppVault", "webview")
 	os.MkdirAll(dir, 0o755)
 	return dir
-}
-
-func openDefaultBrowser(url string) {
-	switch runtime.GOOS {
-	case "windows":
-		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
-	case "darwin":
-		exec.Command("open", url).Start()
-	default:
-		exec.Command("xdg-open", url).Start()
-	}
 }
 
 // ── single instance ─────────────────────────────────────────────────────

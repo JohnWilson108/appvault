@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/JohnWilson108/appvault/internal/sources"
 )
 
 // Options tunes a scan.
@@ -62,6 +64,15 @@ type Suggestion struct {
 	CoveredBy   string      `json:"covered_by,omitempty"`
 	YAML        string      `json:"yaml,omitempty"` // ready-to-save profile text
 	Notes       []string    `json:"notes,omitempty"`
+
+	// Filled from the source scan: which package managers or the registry
+	// report this program, and at what version. An entry with no configs but
+	// with sources is "installed, but nothing found to back up".
+	Sources   []string `json:"sources,omitempty"`
+	Version   string   `json:"version,omitempty"`
+	PackageID string   `json:"package_id,omitempty"`
+	Installed bool     `json:"installed,omitempty"`
+	System    bool     `json:"system,omitempty"` // 包管理器自带的工具，不是用户装的
 }
 
 // Result is the full outcome of a scan.
@@ -71,6 +82,12 @@ type Result struct {
 	Installs    int          `json:"installs"` // programs found
 	Roots       []string     `json:"roots"`    // where the scan looked
 	Skipped     int          `json:"skipped"`  // candidates dropped as noise
+
+	// Sources is the per-manager summary (registry, winget, scoop, npm, ...),
+	// the same breakdown a package-manager front end shows as filters.
+	Sources []sources.Manager `json:"sources"`
+	// Backups counts entries that have something to collect.
+	Backups int `json:"backups"`
 }
 
 // noiseDirs are system or cache directories that never hold user settings.

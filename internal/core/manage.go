@@ -17,6 +17,7 @@ import (
 	"github.com/JohnWilson108/appvault/internal/discover"
 	"github.com/JohnWilson108/appvault/internal/library"
 	"github.com/JohnWilson108/appvault/internal/manifest"
+	"github.com/JohnWilson108/appvault/internal/sources"
 	"github.com/JohnWilson108/appvault/internal/vars"
 	"github.com/JohnWilson108/appvault/internal/vault"
 )
@@ -35,7 +36,7 @@ func (s *Service) Discover(extraRoots []string) (*discover.Result, error) {
 			covered[strings.ToLower(filepath.Clean(p))] = m.ID
 		}
 	}
-	res, err := discover.Scan(discover.Options{Covered: covered, ExtraRoots: extraRoots})
+	res, err := s.scanWithSources(discover.Options{Covered: covered, ExtraRoots: extraRoots})
 	if err != nil {
 		return nil, err
 	}
@@ -45,6 +46,30 @@ func (s *Service) Discover(extraRoots []string) (*discover.Result, error) {
 		res.Suggestions[i].YAML = res.Suggestions[i].ProfileYAML()
 	}
 	return res, nil
+}
+
+// scanWithSources runs the directory scan and the source scan together: one
+// walks thousands of folders, the other may call winget, and neither needs the
+// other's output.
+func (s *Service) scanWithSources(opts discover.Options) (*discover.Result, error) {
+	type scanOut struct {
+		res *discover.Result
+		err error
+	}
+	done := make(chan scanOut, 1)
+	go func() {
+		res, err := discover.Scan(opts)
+		done <- scanOut{res, err}
+	}()
+
+	snap := sources.Collect(sources.Options{})
+
+	out := <-done
+	if out.err != nil {
+		return nil, out.err
+	}
+	discover.Attach(out.res, snap)
+	return out.res, nil
 }
 
 // AddProfileOptions describes a hand-made profile.

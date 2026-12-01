@@ -499,7 +499,7 @@ async function doRestore(snapshot) {
 
 async function loadDiscover(refresh) {
   const list = $("#disc-list");
-  list.innerHTML = `<div class="empty"><h3>正在扫描…</h3><p>读取 APPDATA、Program Files 和开始菜单，大约需要一两秒。</p></div>`;
+  list.innerHTML = `<div class="empty"><h3>正在扫描…</h3><p>读注册表和各个包管理器的安装记录，第一次可能要几秒。</p></div>`;
   $("#btn-scan").disabled = true;
   try {
     D = await api("/api/discover" + (refresh ? "?refresh=1" : ""));
@@ -512,58 +512,146 @@ async function loadDiscover(refresh) {
   renderDiscover();
 }
 
+function managerLabel(id) {
+  const m = (D && D.sources || []).find((x) => x.id === id);
+  return m ? m.name : id;
+}
+
+/* 当前筛选。来源与状态是单选的，和卸载器里的过滤器一样：
+   点一个来源就只看它，再点一次取消。 */
+const DF = { q: "", source: "", status: "all", hideSystem: true };
+
+function visibleSuggestions() {
+  if (!D) return [];
+  const q = DF.q.trim().toLowerCase();
+  return D.suggestions.filter((s) => {
+    const hasConfigs = !!(s.configs && s.configs.length);
+    if (DF.hideSystem && s.system) return false;
+    if (DF.source && !(s.sources || []).includes(DF.source)) return false;
+    if (DF.status === "backup" && !hasConfigs) return false;
+    if (DF.status === "installed" && hasConfigs) return false;
+    if (!q) return true;
+    const hay = [s.name, s.id, s.package_id, ...(s.configs || []).map((c) => c.template), ...(s.install_dirs || [])]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderSourceBar() {
+  const bar = $("#disc-sources");
+  if (!D) {
+    bar.innerHTML = "";
+    return;
+  }
+  const chip = (id, label, count, on) =>
+    `<button class="src-chip ${on ? "on" : ""}" data-src="${esc(id)}">${esc(label)}${
+      count != null ? `<b>${count}</b>` : ""
+    }</button>`;
+  // 计数按当前「系统组件」开关算，否则 npm 会显示 5 但仍然只列出 3 条。
+  const pool = D.suggestions.filter((s) => !DF.hideSystem || !s.system);
+  const parts = [chip("", "全部来源", pool.length, !DF.source)];
+  (D.sources || []).forEach((m) => {
+    const n = pool.filter((s) => (s.sources || []).includes(m.id)).length;
+    if (!n) return;
+    parts.push(chip(m.id, m.name, n, DF.source === m.id));
+  });
+  parts.push(
+    `<button class="src-chip ${DF.hideSystem ? "on" : ""}" data-sys="1" title="包管理器自带的工具，不是你自己装的">
+       ${DF.hideSystem ? "已隐藏系统组件" : "显示系统组件"}</button>`
+  );
+  bar.innerHTML = parts.join("");
+}
+
 function renderDiscover() {
   if (!D) return;
-  const fresh = D.suggestions.filter((s) => !s.covered_by);
-  $("#disc-count").textContent = fresh.length ? `${fresh.length} 个应用可以加进来` : "没找到新的应用";
-  $("#disc-sub").textContent = `扫描了 ${D.scanned} 个配置目录 · ${D.installs} 个已安装程序`;
-  $("#disc-hint").textContent = fresh.length ? `按配置密度排序` : "";
-  $("#btn-add-all").disabled = fresh.length === 0;
+  const all = D.suggestions || [];
+  const backupable = all.filter((s) => s.configs && s.configs.length && !s.covered_by);
+  const installed = all.filter((s) => (s.sources || []).length);
+  const live = (D.sources || []).filter((m) => m.count);
+  const shown = visibleSuggestions();
+
+  $("#disc-count").textContent = all.length
+    ? `${all.length} 个应用 · ${backupable.length} 个可以备份`
+    : "没找到新的应用";
+  $("#disc-sub").textContent = all.length
+    ? `扫描了 ${D.scanned} 个配置目录 · ${installed.length} 个已安装 · ${live.length} 个来源有响应`
+    : "这台机器上没读到任何软件来源";
+  $("#disc-hint").textContent = shown.length === all.length ? "按配置密度排序" : `${shown.length} / ${all.length}`;
+  $("#btn-add-all").disabled = backupable.length === 0;
+
+  renderSourceBar();
+  $("#disc-status").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.status === DF.status));
 
   const list = $("#disc-list");
-  if (!D.suggestions.length) {
+  if (!all.length) {
     list.innerHTML = `<div class="empty">
       <h3>没有发现可备份的配置</h3>
       <p>可以回到「备份」页用「+ 手动添加」直接指定目录。</p>
     </div>`;
     return;
   }
+  if (!shown.length) {
+    list.innerHTML = `<div class="empty"><h3>当前筛选没有结果</h3><p>换个来源，或者清空搜索词。</p></div>`;
+    return;
+  }
 
-  list.innerHTML = D.suggestions
+  list.innerHTML = shown
     .map((s) => {
       const covered = !!s.covered_by;
+      const hasConfigs = !!(s.configs && s.configs.length);
       const weak = s.score < 25;
-      const chips = covered
-        ? `<span class="chip ok">已有 profile</span>`
-        : weak
-        ? `<span class="chip warn">可能是缓存</span>`
-        : `<span class="chip ok">建议添加</span>`;
-      const dirs = s.configs.map((c) => esc(c.template));
-      const shown = dirs.slice(0, 2).join("<br>") + (dirs.length > 2 ? `<br>…等 ${dirs.length} 个目录` : "");
-      const exts = s.configs.flatMap((c) => c.exts || []).filter(Boolean);
-      const uniq = [...new Set(exts)].slice(0, 5).join(" ");
+      let status;
+      if (covered) status = `<span class="chip ok">已有 profile</span>`;
+      else if (!hasConfigs) status = `<span class="chip">已安装 · 找不到配置</span>`;
+      else if (weak) status = `<span class="chip warn">可能是缓存</span>`;
+      else status = `<span class="chip ok">建议添加</span>`;
+
+      const srcChips = (s.sources || [])
+        .map((id) => `<span class="chip src" title="点按只看这个来源" data-src="${esc(id)}">${esc(managerLabel(id))}</span>`)
+        .join("");
+      const dirs = (s.configs || []).map((c) => esc(c.template));
+      const shownDirs = dirs.length
+        ? dirs.slice(0, 2).join("<br>") + (dirs.length > 2 ? `<br>…等 ${dirs.length} 个目录` : "")
+        : "没有找到配置目录";
+      const exts = [...new Set((s.configs || []).flatMap((c) => c.exts || []).filter(Boolean))].slice(0, 5).join(" ");
+      const meta = [
+        s.version ? `<span>v${esc(s.version)}</span>` : "",
+        hasConfigs ? `<span>${s.files} 个文件</span>` : "",
+        hasConfigs ? `<span>${fmtSize(s.size)}</span>` : "",
+        exts ? `<span>${esc(exts)}</span>` : "",
+        s.portable ? "<span>便携版</span>" : "",
+        s.package_id ? `<span class="mono">${esc(s.package_id)}</span>` : "",
+        s.notes && s.notes.length ? `<span>${esc(s.notes[0])}</span>` : "",
+      ]
+        .filter(Boolean)
+        .join("");
+
+      const actions = covered
+        ? `<button class="btn ghost sm" data-edit="${esc(covered)}">查看规则</button>`
+        : hasConfigs
+        ? `<button class="btn ghost sm" data-json="1" title="查看将要写入的 profile">规则</button>
+           <button class="btn primary sm" data-add="1">添加并备份</button>`
+        : `<button class="btn ghost sm" data-manual="1">手动指定目录</button>`;
+
       return `<div class="dcard ${covered ? "done" : ""}" data-id="${esc(s.id)}">
         <div class="dcard-main">
-          <div class="dcard-title"><span class="name">${esc(s.name)}</span>${chips}<span class="app-id">${esc(s.id)}</span></div>
-          <div class="dcard-path">${shown}</div>
-          <div class="dcard-meta">
-            <span>${s.files} 个文件</span><span>${fmtSize(s.size)}</span>
-            ${uniq ? `<span>${esc(uniq)}</span>` : ""}
-            ${s.portable ? "<span>便携版</span>" : ""}
-            ${s.notes && s.notes.length ? `<span>${esc(s.notes[0])}</span>` : ""}
-          </div>
+          <div class="dcard-title"><span class="name">${esc(s.name)}</span>${status}
+            ${srcChips}<span class="app-id">${esc(s.id)}</span></div>
+          <div class="dcard-path">${shownDirs}</div>
+          <div class="dcard-meta">${meta}</div>
         </div>
-        <div class="dcard-act">
-          ${covered
-            ? `<button class="btn ghost sm" data-edit="${esc(covered)}">查看规则</button>`
-            : `<button class="btn ghost sm" data-json="1" title="查看将要写入的 profile">规则</button>
-               <button class="btn primary sm" data-add="1">添加并备份</button>`}
-        </div>
+        <div class="dcard-act">${actions}</div>
       </div>`;
     })
     .join("");
 
   $("#disc-list").onclick = async (e) => {
+    const srcChip = e.target.closest(".chip.src");
+    if (srcChip) {
+      DF.source = DF.source === srcChip.dataset.src ? "" : srcChip.dataset.src;
+      return renderDiscover();
+    }
     const card = e.target.closest(".dcard");
     if (!card) return;
     const id = card.dataset.id;
@@ -574,6 +662,11 @@ function renderDiscover() {
     }
     if (e.target.closest("[data-json]")) {
       return openYAMLPreview(s);
+    }
+    if (e.target.closest("[data-manual]")) {
+      showView("backup");
+      $("#btn-add-manual").click();
+      return;
     }
     if (e.target.closest("[data-add]")) {
       card.querySelector("[data-add]").disabled = true;
@@ -589,6 +682,35 @@ function renderDiscover() {
       }
     }
   };
+}
+
+/* 筛选控件是静态节点，绑定一次即可。 */
+function initDiscoverFilters() {
+  let timer = null;
+  $("#disc-q").addEventListener("input", (e) => {
+    clearTimeout(timer);
+    const v = e.target.value;
+    timer = setTimeout(() => {
+      DF.q = v;
+      renderDiscover();
+    }, 120);
+  });
+  $("#disc-sources").addEventListener("click", (e) => {
+    const chip = e.target.closest(".src-chip");
+    if (!chip) return;
+    if (chip.dataset.sys) {
+      DF.hideSystem = !DF.hideSystem;
+    } else {
+      DF.source = chip.dataset.src;
+    }
+    renderDiscover();
+  });
+  $("#disc-status").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    DF.status = b.dataset.status;
+    renderDiscover();
+  });
 }
 
 /* 服务端渲染的 YAML 更准，这里退化实现只用于预览。 */
@@ -1180,10 +1302,11 @@ $("#btn-refresh").addEventListener("click", () => load().then(() => toast("已�
 $("#btn-add-manual").addEventListener("click", openAddDialog);
 
 $("#btn-scan").addEventListener("click", () => { D = null; loadDiscover(true); });
+initDiscoverFilters();
 $("#btn-disc-refresh").addEventListener("click", () => loadDiscover(true));
 $("#btn-add-all").addEventListener("click", async () => {
   if (!D) return;
-  const fresh = D.suggestions.filter((s) => !s.covered_by);
+  const fresh = D.suggestions.filter((s) => !s.covered_by && s.configs && s.configs.length);
   if (!fresh.length) return;
   const btn = $("#btn-add-all");
   btn.disabled = true;
@@ -1291,6 +1414,7 @@ load()
   .then(async () => {
     const view = (location.hash || "").replace("#", "");
     if (["backup", "discover", "history", "settings"].includes(view)) showView(view);
+    else showView("discover"); // 应用清单就是首页
     const st = await api("/api/settings");
     S.settings = st.settings;
     renderSettings();

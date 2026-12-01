@@ -577,6 +577,37 @@ main {
 
 /* ───────── 发现页 ───────── */
 
+.filterbar { display: flex; gap: 10px; align-items: center; margin: 18px 0 10px; flex-wrap: wrap; }
+.filterbar .input { flex: 1 1 260px; min-width: 180px; padding: 8px 12px; }
+
+.srcbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.src-chip {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  transition: .12s;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.src-chip:hover { border-color: var(--border-strong); color: var(--text); }
+.src-chip b { font-weight: 600; font-size: 11.5px; color: var(--faint); }
+.src-chip.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.src-chip.on b { color: var(--accent); }
+
+.chip.src {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 500;
+}
+.chip.src:hover { color: var(--text); }
+
 .disc-list { display: flex; flex-direction: column; gap: 8px; }
 
 .dcard {
