@@ -22,7 +22,7 @@ import (
 
 // Manager is one place programs can come from.
 type Manager struct {
-	ID        string `json:"id"`   // registry, winget, scoop, choco, npm, pip, cargo, dotnet
+	ID        string `json:"id"`   // registry, store, winget, scoop, choco, npm, pip, cargo, dotnet
 	Name      string `json:"name"` // 显示名
 	Kind      string `json:"kind"` // system | package
 	Available bool   `json:"available"`
@@ -39,6 +39,11 @@ type App struct {
 	Publisher string `json:"publisher,omitempty"`
 	Location  string `json:"location,omitempty"` // install dir, when known
 	System    bool   `json:"system,omitempty"`   // system component / runtime
+	// DataDir is where the program keeps per-user state when that is not
+	// simply %APPDATA%\Name — MSIX packages use
+	// %LOCALAPPDATA%\Packages\<family>. The scan reads it to find settings
+	// that no directory name would suggest.
+	DataDir string `json:"data_dir,omitempty"`
 }
 
 // Snapshot is one pass over every source.
@@ -99,6 +104,18 @@ func (s *Snapshot) Manager(id string) (Manager, bool) {
 	return Manager{}, false
 }
 
+// StorePackages returns just the MSIX packages, with their data directories.
+// The directory scan needs them before it starts walking folders — that is
+// where a packaged application keeps its settings — while the full Collect
+// pass, which may call winget, can finish at its own pace in parallel.
+func StorePackages() []App {
+	apps, _, ok := storeApps(DefaultRoots())
+	if !ok {
+		return nil
+	}
+	return apps
+}
+
 // Collect queries every source. It never returns an error: a source that cannot
 // be read reports itself unavailable with a note, because a scan that fails on
 // one missing package manager is useless on a machine that has none of them.
@@ -122,6 +139,10 @@ func Collect(opts Options) *Snapshot {
 	}{
 		{"registry", "注册表", "system", func() outcome {
 			apps, note, found := registryApps()
+			return outcome{apps, note, found}
+		}},
+		{"store", "应用商店", "package", func() outcome {
+			apps, note, found := storeApps(roots)
 			return outcome{apps, note, found}
 		}},
 		{"winget", "winget", "package", func() outcome {
