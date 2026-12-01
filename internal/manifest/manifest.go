@@ -15,6 +15,7 @@ import (
 type Manifest struct {
 	ID          string  `yaml:"id"`
 	Name        string  `yaml:"name"`
+	NameEN      string  `yaml:"name_en,omitempty"` // 英文界面下显示的名字
 	Description string  `yaml:"description"`
 	Homepage    string  `yaml:"homepage"`
 	Disabled    bool    `yaml:"disabled"`

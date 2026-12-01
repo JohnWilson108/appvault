@@ -34,6 +34,9 @@ type Settings struct {
 	AutoRedact bool `json:"auto_redact"`
 	// LastSnapshot remembers what the UI was looking at.
 	LastSnapshot string `json:"last_snapshot,omitempty"`
+	// Lang is the interface language: "auto" follows the system, "zh" and
+	// "en" pin it. Empty is treated as auto.
+	Lang string `json:"lang,omitempty"`
 	// AI configures the optional audit assistant.
 	AI AISettings `json:"ai"`
 }

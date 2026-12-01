@@ -3,298 +3,351 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AppVault · 软件配置备份</title>
+<title>AppVault</title>
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="shortcut icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/icon.png">
-<meta name="theme-color" content="#3b4fe0">
+<meta name="theme-color" content="#6750a4">
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/i18n.js"></script>
 </head>
 <body class="no-dock">
 
-<header class="topbar">
-  <div class="brand">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+<!-- ─────────── 侧边导航（Material 3 navigation rail） ─────────── -->
+<nav class="rail" id="rail">
+  <div class="rail-brand" title="AppVault">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
       <defs>
         <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#7d9cff"/>
-          <stop offset="1" stop-color="#334ce0"/>
+          <stop offset="0" stop-color="#d0bcff"/>
+          <stop offset="1" stop-color="#8f7ae5"/>
         </linearGradient>
       </defs>
-      <rect x="1" y="1" width="30" height="30" rx="7.5" fill="url(#lg)"/>
-      <circle cx="16" cy="16" r="7.9" fill="none" stroke="#fff" stroke-width="2.1"/>
-      <circle cx="16" cy="14" r="2.6" fill="#fff"/>
-      <path d="M15.5 15.6h1l1.5 5.1h-4z" fill="#fff"/>
+      <rect x="0" y="0" width="32" height="32" rx="10" fill="url(#lg)"/>
+      <circle cx="16" cy="15.6" r="6.6" fill="none" stroke="#21005d" stroke-width="1.9"/>
+      <circle cx="16" cy="14" r="2.1" fill="#21005d"/>
+      <path d="M15.6 15.4h.9l1.3 4.4h-3.5z" fill="#21005d"/>
     </svg>
-    <div class="brand-text">
-      <div class="brand-name">AppVault</div>
-      <div class="brand-sub">把软件配置存成一份可回滚的快照</div>
-    </div>
   </div>
 
-  <button class="search-btn" id="btn-search" title="搜索配置（Ctrl+K）">
-    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-      <circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/>
-    </svg>
-    <span class="search-label">搜索配置</span>
-    <kbd>Ctrl K</kbd>
+  <button class="rail-item active" data-view="discover">
+    <span class="rail-ind">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.4" y="3.4" width="7.2" height="7.2" rx="2.2"/>
+        <rect x="13.4" y="3.4" width="7.2" height="7.2" rx="2.2"/>
+        <rect x="3.4" y="13.4" width="7.2" height="7.2" rx="2.2"/>
+        <rect x="13.4" y="13.4" width="7.2" height="7.2" rx="2.2"/>
+      </svg>
+    </span>
+    <span class="rail-label" data-t="nav.apps">应用</span>
   </button>
 
-  <nav class="tabs" id="tabs">
-    <button class="tab active" data-view="discover">应用</button>
-    <button class="tab" data-view="backup">备份</button>
-    <button class="tab" data-view="history">历史</button>
-    <button class="tab" data-view="settings">设置</button>
-  </nav>
-
-  <button class="icon-btn" id="theme" title="切换深浅色">
-    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-      <path d="M20.5 14.5A8.5 8.5 0 019.5 3.5a8.5 8.5 0 1011 11z"/>
-    </svg>
+  <button class="rail-item" data-view="backup">
+    <span class="rail-ind">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.2" y="3.8" width="17.6" height="4.8" rx="1.8"/>
+        <path d="M5 8.6v9a2.4 2.4 0 002.4 2.4h9.2A2.4 2.4 0 0019 17.6v-9"/>
+        <path d="M10 12.6h4"/>
+      </svg>
+    </span>
+    <span class="rail-label" data-t="nav.backup">备份</span>
   </button>
-</header>
 
-<main>
+  <button class="rail-item" data-view="history">
+    <span class="rail-ind">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.6 12a8.4 8.4 0 103-6.4"/>
+        <path d="M3.2 4.4v4.4h4.4"/>
+        <path d="M12 8.2v4.2l2.9 1.7"/>
+      </svg>
+    </span>
+    <span class="rail-label" data-t="nav.history">历史</span>
+  </button>
 
-  <!-- ───────────── 备份 ───────────── -->
-  <section class="view" id="view-backup">
+  <button class="rail-item" data-view="settings">
+    <span class="rail-ind">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3.6 7.2h9.2M18.4 7.2h2M3.6 12h3.2M12.4 12h8M3.6 16.8h9.2M18.4 16.8h2"/>
+        <circle cx="15.6" cy="7.2" r="2.4"/>
+        <circle cx="9.6" cy="12" r="2.4"/>
+        <circle cx="15.6" cy="16.8" r="2.4"/>
+      </svg>
+    </span>
+    <span class="rail-label" data-t="nav.settings">设置</span>
+  </button>
 
-    <div class="hero" id="hero">
-      <div class="hero-left">
-        <div class="eyebrow">最近一次备份</div>
-        <div class="hero-value" id="hero-when">还没有备份</div>
-        <div class="hero-sub" id="hero-meta">选择下面的应用，然后点右下角的按钮</div>
-      </div>
-      <div class="hero-right">
-        <button class="btn ghost" id="btn-preview" disabled>查看差异</button>
-        <button class="btn ghost" id="btn-restore-latest" disabled>还原到本机</button>
-      </div>
+  <span class="rail-gap"></span>
+  <div class="rail-ver" id="rail-ver">—</div>
+</nav>
+
+<!-- ─────────── 外框 ─────────── -->
+<div class="shell">
+
+  <header class="appbar">
+    <div class="appbar-titles">
+      <h1 class="page-title" id="page-title" data-t="nav.apps">应用</h1>
+      <div class="page-sub" id="page-sub" data-t="app.tagline">把软件配置存成一份可回滚的快照</div>
     </div>
 
-    <div class="warnbar hidden" id="warnbar"></div>
+    <div class="appbar-actions">
+      <button class="searchbar" id="btn-search" data-t-title="top.search">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="6.6"/><path d="M16.2 16.2l4.4 4.4"/>
+        </svg>
+        <span class="searchbar-label" data-t="top.search">搜索配置</span>
+        <kbd>Ctrl K</kbd>
+      </button>
 
-    <div class="section-head">
-      <h2>要备份哪些应用</h2>
-      <div class="tools">
-        <span class="muted" id="sel-hint"></span>
-        <button class="link" data-select="detected">只选已安装</button>
-        <button class="link" data-select="none">全不选</button>
-        <button class="link" id="btn-add-manual">+ 手动添加</button>
-      </div>
+      <button class="icon-btn text" id="lang" data-t-title="top.lang">
+        <span id="lang-code">中</span>
+      </button>
+
+      <button class="icon-btn" id="theme" data-t-title="top.theme">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20.4 14.6A8.6 8.6 0 019.4 3.6a8.6 8.6 0 1011 11z"/>
+        </svg>
+      </button>
     </div>
+  </header>
 
-    <div class="app-grid" id="app-grid"></div>
+  <main>
 
-    <p class="foot-note">
-      配置里出现的密码、token 默认会被替换成 <code>***REDACTED***</code> 再存进仓库，
-      这类文件在还原时会被自动跳过，避免把掩码写回真实配置。
-      没在列表里的软件，用「+ 手动添加」指向它的配置目录即可。
-    </p>
-  </section>
+    <!-- ───────────── 备份 ───────────── -->
+    <section class="view" id="view-backup">
 
-  <!-- ───────────── 发现 ───────────── -->
-  <section class="view active" id="view-discover">
-
-    <div class="hero">
-      <div class="hero-left">
-        <div class="eyebrow">这台机器上装了什么</div>
-        <div class="hero-value" id="disc-count">还没扫描</div>
-        <div class="hero-sub" id="disc-sub">注册表、应用商店、winget、scoop、choco、npm、pip、cargo 一起看，顺带找出配置在哪</div>
-      </div>
-      <div class="hero-right">
-        <button class="btn ghost" id="btn-scan">重新扫描</button>
-        <button class="btn primary" id="btn-add-all" disabled>全部添加</button>
-      </div>
-    </div>
-
-    <div class="filterbar">
-      <input class="input" id="disc-q" type="search" placeholder="按名称、包名或路径筛选…" autocomplete="off">
-      <div class="seg" id="disc-status">
-        <button data-status="all" class="on">全部</button>
-        <button data-status="backup">可备份</button>
-        <button data-status="installed">找不到配置</button>
-      </div>
-    </div>
-    <div class="srcbar" id="disc-sources"></div>
-
-    <div class="section-head">
-      <h2 id="disc-title">应用</h2>
-      <div class="tools">
-        <span class="muted" id="disc-hint"></span>
-        <button class="link" id="btn-disc-refresh">刷新</button>
-      </div>
-    </div>
-
-    <div class="disc-list" id="disc-list"></div>
-
-    <p class="foot-note">
-      来源取自注册表 Uninstall 键、MSIX 包的 <code>AppxManifest.xml</code>，以及 scoop、Chocolatey、npm、pip、
-      Cargo、.NET Tool 在磁盘上的安装记录，winget 则调用 <code>winget list</code>。配置目录来自
-      <code>%APPDATA%</code>、<code>%LOCALAPPDATA%</code>、<code>%LOCALAPPDATA%\Packages</code>、
-      Program Files 和开始菜单。在任意一行上点右键可以看配置到底放在哪。添加之后生成的就是一份普通 profile，
-      路径和排除规则随时可改。
-    </p>
-  </section>
-
-  <!-- ───────────── 历史 ───────────── -->
-  <section class="view" id="view-history">
-    <div class="section-head">
-      <h2>快照历史</h2>
-      <div class="tools">
-        <button class="link" id="btn-refresh">刷新</button>
-      </div>
-    </div>
-    <div id="snap-list" class="snap-list"></div>
-  </section>
-
-  <!-- ───────────── 设置 ───────────── -->
-  <section class="view" id="view-settings">
-    <div class="section-head"><h2>一般</h2></div>
-
-    <div class="card rows">
-      <div class="row">
-        <div class="row-label">仓库位置</div>
-        <div class="row-value mono" id="set-vault">—</div>
-        <button class="btn ghost sm" id="btn-open-vault">打开</button>
-        <button class="btn ghost sm" id="btn-move-vault">更改</button>
-      </div>
-      <div class="row">
-        <div class="row-label">导出位置</div>
-        <div class="row-value mono" id="set-export">—</div>
-        <button class="btn ghost sm" id="btn-change-export">更改</button>
-      </div>
-      <div class="row">
-        <div class="row-label">扫描范围</div>
-        <div class="row-value" id="set-roots">默认的 APPDATA / Program Files</div>
-        <button class="btn ghost sm" id="btn-add-root">添加目录</button>
-      </div>
-      <div class="row">
-        <div class="row-label">机器名</div>
-        <div class="row-value" id="set-machine">—</div>
-      </div>
-      <div class="row">
-        <div class="row-label">版本</div>
-        <div class="row-value" id="set-version">—</div>
-      </div>
-    </div>
-
-    <!-- AI -->
-    <div class="section-head">
-      <h2>AI 审计</h2>
-      <span class="muted">可选 · 不填也能用离线的语法检查</span>
-    </div>
-
-    <div class="card ai-card">
-      <div class="field-grid">
-        <div class="field">
-          <label for="ai-provider">服务商</label>
-          <select class="input" id="ai-provider"></select>
+      <div class="hero">
+        <div class="hero-left">
+          <div class="eyebrow" data-t="hero.eyebrow">最近一次备份</div>
+          <div class="hero-value" id="hero-when">还没有备份</div>
+          <div class="hero-sub" id="hero-meta"></div>
         </div>
-        <div class="field">
-          <label for="ai-model">模型</label>
-          <input class="input mono" id="ai-model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="field">
-          <label for="ai-base">接口地址</label>
-          <input class="input mono" id="ai-base" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
-        </div>
-        <div class="field">
-          <label for="ai-key">API Key</label>
-          <input class="input mono" id="ai-key" type="password" placeholder="留空表示不修改" autocomplete="off" spellcheck="false">
+        <div class="hero-right">
+          <button class="btn outlined" id="btn-preview" disabled data-t="btn.viewDiff">查看差异</button>
+          <button class="btn tonal" id="btn-restore-latest" disabled data-t="btn.restoreLocal">还原到本机</button>
         </div>
       </div>
-      <div class="ai-actions">
-        <button class="btn ghost sm" id="ai-test">测试连接</button>
-        <button class="btn primary sm" id="ai-save">保存</button>
-        <button class="btn ghost sm" id="ai-clear">清除 Key</button>
-        <span class="muted" id="ai-state"></span>
-      </div>
-      <p class="hint">
-        任何 OpenAI 兼容接口都能用（DeepSeek、OpenAI、Kimi、GLM、通义、OpenRouter、本地 Ollama）。
-        Key 以明文存在 <code>settings.json</code> 里；不想落盘就设置环境变量
-        <code>APPVAULT_AI_KEY</code>、<code>APPVAULT_AI_BASE</code>、<code>APPVAULT_AI_MODEL</code>，优先级更高。
-      </p>
-    </div>
 
-    <!-- MCP -->
-    <div class="section-head">
-      <h2>给其他智能体用（MCP）</h2>
-      <span class="muted">stdio 传输 · 备份、还原、搜索、审计</span>
-    </div>
+      <div class="warnbar hidden" id="warnbar"></div>
 
-    <div class="card">
-      <p class="card-lead">
-        把 AppVault 当成一个 MCP 服务器挂到别的智能体上，它就能读取你的配置快照、做语法检查、
-        让 AI 审计，甚至在你确认后执行备份和还原。
-      </p>
-      <pre class="code mcp-json" id="mcp-json">读取中…</pre>
-      <div class="row-actions">
-        <button class="btn ghost sm" data-copy="mcp">复制这段 JSON</button>
-        <span class="muted" id="mcp-copied"></span>
+      <div class="section-head">
+        <h2 data-t="backup.section">要备份哪些应用</h2>
+        <div class="tools">
+          <span class="muted" id="sel-hint"></span>
+          <button class="text-btn" data-select="detected" data-t="sel.onlyInstalled">只选已安装</button>
+          <button class="text-btn" data-select="none" data-t="sel.none">全不选</button>
+          <button class="text-btn" id="btn-add-manual" data-t="sel.manual">+ 手动添加</button>
+        </div>
       </div>
-      <div class="mcp-targets" id="mcp-targets"></div>
-    </div>
 
-    <div class="section-head"><h2>操作</h2></div>
-    <div class="card rows">
-      <div class="row">
-        <div class="row-label">导出快照</div>
-        <div class="row-value">把最新快照打包成一个 zip，放到你指定的位置</div>
-        <button class="btn ghost sm" id="btn-export">导出 zip</button>
-      </div>
-      <div class="row">
-        <div class="row-label">自检</div>
-        <div class="row-value">校验快照里的每个文件是否与记录的哈希一致</div>
-        <button class="btn ghost sm" id="btn-verify-latest">校验最新快照</button>
-      </div>
-      <div class="row">
-        <div class="row-label">桌面快捷方式</div>
-        <div class="row-value">在桌面放一个带 AppVault 图标的入口，双击直接开窗口</div>
-        <button class="btn ghost sm" id="btn-shortcut">创建</button>
-      </div>
-    </div>
+      <div class="app-grid" id="app-grid"></div>
 
-    <div class="card about">
-      <h3>关于</h3>
-      <p>
-        AppVault 是一个单文件程序：配置以声明式的 YAML 或 JSON 描述（每个应用一份 profile，
-        两种写法等价），快照就是一堆普通文件夹加一个 JSON 索引，可以直接 <code>git</code> 版本化。
-      </p>
-      <p>
-        窗口由系统自带的 WebView2 渲染，没有安装包、没有额外运行时，
-        搜索用的是内嵌的 fd + grep 等价实现，不需要装任何外部工具。
-      </p>
-      <p>
-        命令行同样可用：<code>appvault search</code>、<code>appvault lint</code>、
-        <code>appvault audit</code>、<code>appvault pack</code>、<code>appvault mcp</code>。
-      </p>
-      <p class="muted">MIT License · 关闭这个窗口 AppVault 就退出了。</p>
-    </div>
-  </section>
+      <p class="foot-note" data-t-html="backup.foot"></p>
+    </section>
 
-</main>
+    <!-- ───────────── 应用（发现） ───────────── -->
+    <section class="view active" id="view-discover">
+
+      <div class="hero">
+        <div class="hero-left">
+          <div class="eyebrow" data-t="disc.eyebrow">这台机器上装了什么</div>
+          <div class="hero-value" id="disc-count">—</div>
+          <div class="hero-sub" id="disc-sub"></div>
+        </div>
+        <div class="hero-right">
+          <button class="btn outlined" id="btn-scan" data-t="btn.rescan">重新扫描</button>
+          <button class="btn filled" id="btn-add-all" disabled data-t="btn.addAll">全部添加</button>
+        </div>
+      </div>
+
+      <div class="filterbar">
+        <label class="textfield">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="6.6"/><path d="M16.2 16.2l4.4 4.4"/>
+          </svg>
+          <input id="disc-q" type="search" data-t-ph="disc.searchPh" autocomplete="off">
+        </label>
+        <div class="seg" id="disc-status">
+          <button data-status="all" class="on" data-t="disc.statusAll">全部</button>
+          <button data-status="backup" data-t="disc.statusBackup">可备份</button>
+          <button data-status="installed" data-t="disc.statusMissing">找不到配置</button>
+        </div>
+      </div>
+      <div class="srcbar" id="disc-sources"></div>
+
+      <div class="section-head">
+        <h2 id="disc-title" data-t="disc.section">应用</h2>
+        <div class="tools">
+          <span class="muted" id="disc-hint"></span>
+          <button class="text-btn" id="btn-disc-refresh" data-t="btn.refresh">刷新</button>
+        </div>
+      </div>
+
+      <div class="disc-list" id="disc-list"></div>
+
+      <p class="foot-note" data-t-html="disc.foot"></p>
+    </section>
+
+    <!-- ───────────── 历史 ───────────── -->
+    <section class="view" id="view-history">
+      <div class="section-head">
+        <h2 data-t="snap.section">快照历史</h2>
+        <div class="tools">
+          <button class="text-btn" id="btn-refresh" data-t="btn.refresh">刷新</button>
+        </div>
+      </div>
+      <div id="snap-list" class="snap-list"></div>
+    </section>
+
+    <!-- ───────────── 设置 ───────────── -->
+    <section class="view" id="view-settings">
+      <div class="section-head"><h2 data-t="set.general">一般</h2></div>
+
+      <div class="card rows">
+        <div class="row">
+          <div class="row-label" data-t="set.vault">仓库位置</div>
+          <div class="row-value mono" id="set-vault">—</div>
+          <div class="row-act">
+            <button class="btn outlined sm" id="btn-open-vault" data-t="set.open">打开</button>
+            <button class="btn text sm" id="btn-move-vault" data-t="set.change">更改</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-label" data-t="set.export">导出位置</div>
+          <div class="row-value mono" id="set-export">—</div>
+          <div class="row-act">
+            <button class="btn text sm" id="btn-change-export" data-t="set.change">更改</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-label" data-t="set.roots">扫描范围</div>
+          <div class="row-value" id="set-roots"></div>
+          <div class="row-act">
+            <button class="btn text sm" id="btn-add-root" data-t="set.addRoot">添加目录</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="row-label" data-t="set.lang">界面语言</div>
+          <div class="row-value">
+            <div class="seg small" id="set-lang">
+              <button data-lang="auto" data-t="lang.auto">跟随系统</button>
+              <button data-lang="zh" data-t="lang.zh">简体中文</button>
+              <button data-lang="en" data-t="lang.en">English</button>
+            </div>
+          </div>
+          <div class="row-act"><span class="muted tiny" data-t="set.langSub">切换后立即生效</span></div>
+        </div>
+        <div class="row">
+          <div class="row-label" data-t="set.machine">机器名</div>
+          <div class="row-value" id="set-machine">—</div>
+          <div class="row-act"></div>
+        </div>
+        <div class="row">
+          <div class="row-label" data-t="set.version">版本</div>
+          <div class="row-value" id="set-version">—</div>
+          <div class="row-act"></div>
+        </div>
+      </div>
+
+      <!-- AI -->
+      <div class="section-head">
+        <h2 data-t="ai.section">AI 审计</h2>
+        <span class="muted" data-t="ai.sectionSub">可选 · 不填也能用离线的语法检查</span>
+      </div>
+
+      <div class="card">
+        <div class="field-grid">
+          <div class="field">
+            <label for="ai-provider" data-t="ai.provider">服务商</label>
+            <select class="input" id="ai-provider"></select>
+          </div>
+          <div class="field">
+            <label for="ai-model" data-t="ai.model">模型</label>
+            <input class="input mono" id="ai-model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="ai-base" data-t="ai.base">接口地址</label>
+            <input class="input mono" id="ai-base" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="ai-key" data-t="ai.key">API Key</label>
+            <input class="input mono" id="ai-key" type="password" autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+        <div class="ai-actions">
+          <button class="btn text sm" id="ai-test" data-t="btn.test">测试连接</button>
+          <button class="btn filled sm" id="ai-save" data-t="btn.save">保存</button>
+          <button class="btn text sm" id="ai-clear" data-t="btn.clearKey">清除 Key</button>
+          <span class="muted" id="ai-state"></span>
+        </div>
+        <p class="hint" data-t-html="ai.hint"></p>
+      </div>
+
+      <!-- MCP -->
+      <div class="section-head">
+        <h2 data-t="mcp.section">给其他智能体用（MCP）</h2>
+        <span class="muted" data-t="mcp.sectionSub">stdio 传输 · 备份、还原、搜索、审计</span>
+      </div>
+
+      <div class="card">
+        <p class="card-lead" data-t="mcp.lead"></p>
+        <pre class="code mcp-json" id="mcp-json">…</pre>
+        <div class="row-actions">
+          <button class="btn text sm" data-copy="mcp" data-t="btn.copyJson">复制这段 JSON</button>
+          <span class="muted" id="mcp-copied"></span>
+        </div>
+        <div class="mcp-targets" id="mcp-targets"></div>
+      </div>
+
+      <div class="section-head"><h2 data-t="actions.section">操作</h2></div>
+      <div class="card rows">
+        <div class="row">
+          <div class="row-label" data-t="actions.export">导出快照</div>
+          <div class="row-value" data-t="actions.exportSub"></div>
+          <div class="row-act"><button class="btn outlined sm" id="btn-export" data-t="actions.exportBtn">导出 zip</button></div>
+        </div>
+        <div class="row">
+          <div class="row-label" data-t="actions.verify">自检</div>
+          <div class="row-value" data-t="actions.verifySub"></div>
+          <div class="row-act"><button class="btn outlined sm" id="btn-verify-latest" data-t="actions.verifyBtn">校验最新快照</button></div>
+        </div>
+        <div class="row">
+          <div class="row-label" data-t="actions.shortcut">桌面快捷方式</div>
+          <div class="row-value" data-t="actions.shortcutSub"></div>
+          <div class="row-act"><button class="btn outlined sm" id="btn-shortcut" data-t="actions.shortcutBtn">创建</button></div>
+        </div>
+      </div>
+
+      <div class="card about">
+        <h3 data-t="about.title">关于</h3>
+        <p data-t="about.p1"></p>
+        <p data-t="about.p2"></p>
+        <p data-t="about.p3"></p>
+        <p class="muted" data-t="about.license"></p>
+      </div>
+    </section>
+
+  </main>
+</div>
 
 <!-- 搜索面板 -->
 <div class="palette hidden" id="palette">
-  <div class="palette-box" role="dialog" aria-modal="true" aria-label="搜索配置">
+  <div class="palette-box" role="dialog" aria-modal="true" data-t-aria="pal.aria">
     <div class="palette-input">
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-        <circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/>
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="6.6"/><path d="M16.2 16.2l4.4 4.4"/>
       </svg>
-      <input id="q" placeholder="搜文件名或配置内容…" autocomplete="off" spellcheck="false">
+      <input id="q" data-t-ph="pal.ph" autocomplete="off" spellcheck="false">
       <span class="palette-keys"><kbd>Esc</kbd></span>
     </div>
     <div class="palette-body" id="q-results"></div>
-    <div class="palette-foot" id="q-foot">
-      在内置索引上搜索：文件名直接命中，内容按行返回 · <kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>Enter</kbd> 打开
-    </div>
+    <div class="palette-foot" id="q-foot"></div>
   </div>
 </div>
 
 <!-- 底部操作条 -->
 <footer class="dock" id="dock">
-  <input id="note" class="note" placeholder="给这次备份写个备注（可选）" maxlength="80" autocomplete="off">
-  <button class="btn primary" id="btn-pack">备份选中的 <span id="dock-count">0</span> 个应用</button>
+  <input id="note" class="note" data-t-ph="dock.note" maxlength="80" autocomplete="off">
+  <button class="btn filled" id="btn-pack" data-t="dock.packNone">备份选中的应用</button>
 </footer>
 
 <div id="toasts" class="toasts"></div>

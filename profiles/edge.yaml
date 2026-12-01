@@ -3,6 +3,7 @@
 # that explicit rather than relying on an exclude list to stay correct.
 id: edge
 name: Edge 书签
+name_en: Edge bookmarks
 homepage: https://www.microsoft.com/edge
 description: 只备份书签文件。Cookie、保存的密码、自动填充和历史记录一律不读。
 

@@ -20,7 +20,7 @@ import (
 
 const (
 	// windowTitle is also how a second launch finds the window to raise.
-	windowTitle = "AppVault · 软件配置备份"
+	windowTitle = "AppVault"
 	defaultW    = 1280
 	defaultH    = 880
 )

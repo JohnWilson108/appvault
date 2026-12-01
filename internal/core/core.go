@@ -61,6 +61,7 @@ func (s *Service) Find(id string) (*manifest.Manifest, bool) {
 type AppStatus struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
+	NameEN      string   `json:"name_en,omitempty"`
 	Description string   `json:"description"`
 	Homepage    string   `json:"homepage,omitempty"`
 	Origin      string   `json:"origin"`
@@ -121,6 +122,7 @@ func (s *Service) Status(deep bool) []AppStatus {
 		st := AppStatus{
 			ID:          m.ID,
 			Name:        m.Name,
+			NameEN:      m.NameEN,
 			Description: m.Description,
 			Homepage:    m.Homepage,
 			Origin:      m.Origin,

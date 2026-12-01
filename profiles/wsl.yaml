@@ -2,6 +2,7 @@
 # and are tens of gigabytes, so only the .wslconfig file is collected.
 id: wsl
 name: WSL 全局配置
+name_en: WSL global config
 homepage: https://learn.microsoft.com/windows/wsl
 description: .wslconfig（内存/CPU 上限、镜像网络、默认发行版、内核参数）；发行版内的文件不在范围。
 

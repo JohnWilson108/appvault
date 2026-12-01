@@ -336,6 +336,7 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		ExportDir  *string  `json:"export_dir"`
 		ScanRoots  []string `json:"scan_roots"`
 		AutoRedact *bool    `json:"auto_redact"`
+		Lang       *string  `json:"lang"`
 		AI         *struct {
 			Provider string `json:"provider"`
 			BaseURL  string `json:"base_url"`
@@ -367,6 +368,12 @@ func (s *server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.AutoRedact != nil {
 		cur.AutoRedact = *req.AutoRedact
+	}
+	if req.Lang != nil {
+		switch v := strings.ToLower(strings.TrimSpace(*req.Lang)); v {
+		case "auto", "zh", "en":
+			cur.Lang = v
+		}
 	}
 	if req.AI != nil {
 		cur.AI.Provider = strings.TrimSpace(req.AI.Provider)
