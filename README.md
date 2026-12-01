@@ -24,6 +24,9 @@ AppVault 把 Windows 软件的配置备份成普通文件，每个应用配一�
 - **扫描出配置在哪**：注册表、`%APPDATA%`、`%LOCALAPPDATA%`、便携版目录、
   `%LOCALAPPDATA%\Packages` 都会翻一遍，扫完直接生成 profile。
 - **右键看配置位置**：任意一行应用上右键，列出这个 profile 读的目录，可以打开资源管理器或复制路径。
+- **中英双语**：设置里选跟随系统 / 简体中文 / English，点完立刻换，不用重启。偏好写进
+  `settings.json`，profile 可以用 `name_en` 给英文界面单独起个名字。
+- **Material 3 外观**：Pixel 那套色板与形状——左侧导航栏、浮动底栏、大圆角卡片，深浅色各一套。
 - **快照能读**：文件树、语法高亮、就地编辑、sha256 校验、与当前机器的逐文件对比。
 - **默认只看不写**：`restore` 不加 `--apply` 只打印差异；真要写盘时，被覆盖的旧文件先备份。
 - **密钥脱敏**：键名像 `apiKey`、`token`、`password` 的值入库前替换成 `***REDACTED***`，
@@ -79,12 +82,17 @@ exe 自己创建 Win32 窗口，里面放一个 WebView2 控件，不是浏览�
 | **应用** | 这台机器装了什么：按来源筛、按名称或路径搜、一键隐藏系统组件，每张卡片可以直接「添加并备份」 |
 | **备份** | 勾选应用、看进度、生成快照；「手动添加」收编任意目录或文件；每个应用都能改规则 |
 | **历史** | 每份快照都能看文件、对比差异、校验、还原；文件树点开就是原文 |
-| **设置** | 仓库与导出位置、额外扫描目录、AI 审计接口、写入 MCP 配置、桌面快捷方式 |
+| **设置** | 仓库与导出位置、额外扫描目录、界面语言、AI 审计接口、写入 MCP 配置、桌面快捷方式 |
 
 在应用卡片或扫描结果上右键，会列出这份规则读的目录，可以直接打开或复制——「这个软件的配置到底
 存在哪」通常就是这一个问题。
 
 ![右键看配置位置](docs/context-menu.png)
+
+顶栏右上角那个「中 / EN」按钮直接切语言，设置页里也能选「跟随系统」。全程不重载页面，
+扫描结果、快照列表、右键菜单都跟着换；偏好存在 `settings.json` 的 `lang` 字段里。
+
+![英文界面](docs/screenshot-en.png)
 
 ```console
 $ appvault --vault D:\my-vault --size 1200,820   # 窗口模式（默认）
@@ -148,6 +156,7 @@ restore:
 |---|---|
 | `id` | 必填。小写字母、数字、`.`、`-`、`_`，也是快照里的目录名 |
 | `name` | 显示名，缺省用 `id` |
+| `name_en` | 英文界面下显示的名字，缺省用 `name` |
 | `disabled` | 跳过这个 profile |
 | `detect.exe` | 在 `PATH` 里找可执行文件 |
 | `detect.paths` | 这些路径存在即视为已安装 |
@@ -283,7 +292,7 @@ go vet ./...
 main.go                 入口
 internal/core/          引擎：检测、采集、还原、校验、浏览、导出
 internal/cli/           命令与终端输出
-internal/gui/           本机 HTTP 服务 + 内嵌页面（assets/）
+internal/gui/           本机 HTTP 服务 + 内嵌页面（assets/：页面、样式、脚本、i18n）
 internal/discover/      找已装程序及其配置目录
 internal/sources/       来源探测：注册表、MSIX、winget、scoop、choco、npm、pip、cargo、dotnet
 internal/manifest/      profile schema、校验、glob
@@ -297,6 +306,9 @@ internal/ai/            OpenAI 兼容的审计客户端
 internal/mcp/           MCP 服务器
 profiles/               内置 profile，编进二进制
 ```
+
+界面是三个文件加一份字典：`assets/index.html` 起结构，`style.css` 是 Material 3 的色板与组件，
+`app.js` 管渲染，`i18n.js` 放中英两套文案。加一条文案要两个语言都写，缺英文会回退到中文。
 
 窗口没有系统边框，任务栏图标和快捷方式用的是编进 `rsrc_windows_*.syso` 的图标。换图标时：
 
